@@ -1,12 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { encodeAbiParameters } from "viem";
 import { readContract } from "wagmi/actions";
 import {
   useAccount,
+  usePublicClient,
   useReadContract,
-  useReadContracts,
   useWriteContract,
 } from "wagmi";
 
@@ -19,38 +19,15 @@ import { wagmiConfig } from "@/lib/wagmi";
 const COLS = "grid-cols-[64px_1.4fr_1fr_1.4fr_1fr_1fr_1.1fr_auto]";
 
 export default function PositionsPage() {
-  const { address, isConnected } = useAccount();
+  const { address } = useAccount();
 
-  const { data: ids, refetch: refetchIds } = useReadContract({
-    abi: coreAbi,
-    address: CORE_ADDRESS,
-    functionName: "getWriterPositionIds",
-    args: address ? [address] : undefined,
-    query: { enabled: !!address && isConfigured(), refetchInterval: 15_000 },
-  });
-
-  const { data: positions, refetch: refetchPositions } = useReadContracts({
-    contracts: (ids ?? []).map((id) => ({
-      abi: coreAbi,
-      address: CORE_ADDRESS,
-      functionName: "getPosition",
-      args: [id],
-    })),
-    query: { enabled: !!ids && ids.length > 0, refetchInterval: 15_000 },
-  });
-
-  const rows = useMemo(() => {
-    if (!ids || !positions) return [];
-    return ids
-      .map((id, i) => ({ id, pos: positions[i]?.result as OnchainPosition | undefined }))
-      .filter((r): r is { id: bigint; pos: OnchainPosition } => !!r.pos)
-      .reverse();
-  }, [ids, positions]);
-
-  const refresh = () => {
-    refetchIds();
-    refetchPositions();
-  };
+  // Optional read-only view of any writer's book: /positions?addr=0x…
+  const [addrParam, setAddrParam] = useState<`0x${string}` | null>(null);
+  useEffect(() => {
+    const a = new URLSearchParams(window.location.search).get("addr");
+    if (a && /^0x[0-9a-fA-F]{40}$/.test(a)) setAddrParam(a as `0x${string}`);
+  }, []);
+  const viewAddr = addrParam ?? address;
 
   return (
     <div className="space-y-6 pt-8">
@@ -59,35 +36,117 @@ export default function PositionsPage() {
         <h1 className="display text-2xl">YOUR BOOK</h1>
       </div>
 
-      {!isConnected ? (
+      {!viewAddr ? (
         <p className="text-steel-500">connect your wallet to see positions.</p>
       ) : !isConfigured() ? (
         <p className="text-amber">contracts not configured yet.</p>
-      ) : rows.length === 0 ? (
-        <div className="panel p-8 text-center text-steel-500">
-          no positions yet — write your first option on the{" "}
-          <a href="/trade" className="text-arc-300 underline underline-offset-2">
-            trade
-          </a>{" "}
-          page.
-        </div>
       ) : (
-        <div className="panel overflow-x-auto">
-          <div className={`thead hidden min-w-[860px] gap-3 lg:grid ${COLS}`}>
-            <span>type</span>
-            <span>strike</span>
-            <span>size</span>
-            <span>expiry</span>
-            <span>premium</span>
-            <span>collateral</span>
-            <span>status</span>
-            <span />
-          </div>
-          {rows.map(({ id, pos }) => (
-            <PositionRow key={id.toString()} id={id} pos={pos} onSettled={refresh} />
-          ))}
-        </div>
+        <Book addr={viewAddr} />
       )}
+    </div>
+  );
+}
+
+/** Mounted only once a concrete address exists, so reads start immediately.
+ * Note: this wagmi/react-query pairing does not fire queries whose `enabled`
+ * flips false->true after mount, hence the mount-with-concrete-props split. */
+function Book({ addr }: { addr: `0x${string}` }) {
+  const { data: ids, refetch: refetchIds } = useReadContract({
+    abi: coreAbi,
+    address: CORE_ADDRESS,
+    functionName: "getWriterPositionIds",
+    args: [addr],
+    query: { refetchInterval: 15_000 },
+  });
+
+  if (ids === undefined) {
+    return <p className="text-steel-500">loading book…</p>;
+  }
+  if (ids.length === 0) {
+    return (
+      <div className="panel p-8 text-center text-steel-500">
+        no positions yet — write your first option on the{" "}
+        <a href="/trade" className="text-arc-300 underline underline-offset-2">
+          trade
+        </a>{" "}
+        page.
+      </div>
+    );
+  }
+  return <BookRows ids={ids} onChange={refetchIds} />;
+}
+
+/** Mounted only once ids exist. Reads positions via a plain viem multicall in
+ * an effect — deterministic, no query-layer edge cases with bigint args. */
+function BookRows({ ids, onChange }: { ids: readonly bigint[]; onChange: () => void }) {
+  const client = usePublicClient();
+  const [positions, setPositions] = useState<(OnchainPosition | undefined)[] | null>(null);
+  const idsKey = ids.map(String).join(",");
+
+  const load = useCallback(() => {
+    if (!client) {
+      console.error("[arcanum] no public client for reads");
+      return;
+    }
+    client
+      .multicall({
+        contracts: ids.map((id) => ({
+          abi: coreAbi,
+          address: CORE_ADDRESS,
+          functionName: "getPosition" as const,
+          args: [id],
+        })),
+      })
+      .then((res) => {
+        // The public RPC occasionally fails a burst multicall; keep the last
+        // good data and let the 15s interval retry rather than blanking rows.
+        if (res.every((r) => r.status === "failure")) return;
+        setPositions(
+          res.map((r) => (r.status === "success" ? (r.result as OnchainPosition) : undefined)),
+        );
+      })
+      .catch((e) => console.error("[arcanum] book multicall failed", e));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client, idsKey]);
+
+  useEffect(() => {
+    load();
+    const t = setInterval(load, 15_000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  const rows = useMemo(() => {
+    if (!positions) return [];
+    return ids
+      .map((id, i) => ({ id, pos: positions[i] }))
+      .filter((r): r is { id: bigint; pos: OnchainPosition } => !!r.pos)
+      .reverse();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idsKey, positions]);
+
+  const refresh = () => {
+    onChange();
+    load();
+  };
+
+  if (rows.length === 0) {
+    return <p className="text-steel-500">loading {ids.length} positions…</p>;
+  }
+  return (
+    <div className="panel overflow-x-auto">
+      <div className={`thead hidden min-w-[860px] gap-3 lg:grid ${COLS}`}>
+        <span>type</span>
+        <span>strike</span>
+        <span>size</span>
+        <span>expiry</span>
+        <span>premium</span>
+        <span>collateral</span>
+        <span>status</span>
+        <span />
+      </div>
+      {rows.map(({ id, pos }) => (
+        <PositionRow key={id.toString()} id={id} pos={pos} onSettled={refresh} />
+      ))}
     </div>
   );
 }
