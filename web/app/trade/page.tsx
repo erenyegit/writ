@@ -313,7 +313,24 @@ export default function TradePage() {
                     {p}
                   </button>
                 ))}
+                {maxSize !== null && maxSize > 0 && (
+                  <button
+                    onClick={() => setQty(String(maxSize))}
+                    className="rounded border border-arc-500/40 px-2 py-1 text-[11px] text-arc-300 transition hover:border-arc-500 hover:text-white"
+                  >
+                    max · {maxSize}
+                  </button>
+                )}
               </div>
+              {strike && qtyNum > 0 && (
+                <p className="num mt-2 text-[11px] text-steel-500">
+                  {side === "put"
+                    ? `you promise to buy ${qtyNum} btc @ ${fmtUsd(strike, 0)} → locks ${fmtUsd(qtyNum * strike)}`
+                    : cap && cap > strike
+                      ? `you sell upside on ${qtyNum} btc (${fmtUsd(strike, 0)}→${fmtUsd(cap, 0)}) → locks ${fmtUsd(qtyNum * (cap - strike))}`
+                      : ""}
+                </p>
+              )}
             </div>
             <div>
               <span className="label">expiry · 08:00 utc</span>
