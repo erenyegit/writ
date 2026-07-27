@@ -5,32 +5,39 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // Arc-inspired deep navy scale
         ink: {
-          950: "#070B14",
-          900: "#0B1120",
-          800: "#111A2E",
-          700: "#1A2740",
-          600: "#243352",
+          950: "#04070D",
+          900: "#060B14",
+          850: "#0A101C",
+          800: "#0D1524",
+          700: "#131E33",
+          600: "#1B2A47",
         },
-        mint: {
-          300: "#6EF5C8",
-          400: "#3EEDB4",
-          500: "#17E0A0",
-          600: "#0FBF87",
+        // electric arc blue (primary)
+        arc: {
+          300: "#8FB3FF",
+          400: "#5B8DEF",
+          500: "#3D6FE8",
+          600: "#2F5AD0",
         },
+        // steel secondary text
+        steel: {
+          300: "#C2CFE3",
+          400: "#93A4C0",
+          500: "#64748B",
+        },
+        // semantic
+        yield: "#4ADE80",
+        amber: "#E8B45A",
+        danger: "#F87171",
       },
       fontFamily: {
-        sans: [
-          "ui-sans-serif",
-          "system-ui",
-          "-apple-system",
-          "Segoe UI",
-          "Roboto",
-          "Helvetica Neue",
-          "Arial",
-          "sans-serif",
-        ],
-        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
+        display: ["var(--font-display)", "system-ui", "sans-serif"],
+        mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+      },
+      borderColor: {
+        hairline: "rgba(148, 163, 184, 0.14)",
       },
     },
   },

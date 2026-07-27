@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { erc20Abi, maxUint256 } from "viem";
 import {
   useAccount,
@@ -16,6 +16,8 @@ import { fmtTs, fmtUsd, fmtUsdc } from "@/lib/format";
 
 type Side = "put" | "call";
 
+const QTY_PRESETS = ["0.01", "0.05", "0.1", "0.25"];
+
 export default function TradePage() {
   const { address, isConnected } = useAccount();
 
@@ -30,6 +32,12 @@ export default function TradePage() {
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [quoting, setQuoting] = useState(false);
 
+  // ?side=call deep-link from the earn page
+  useEffect(() => {
+    const s = new URLSearchParams(window.location.search).get("side");
+    if (s === "call" || s === "put") setSide(s);
+  }, []);
+
   // ------------------------------------------------------------ market data
 
   useEffect(() => {
@@ -40,7 +48,7 @@ export default function TradePage() {
           if (!alive) return;
           setMarket(m);
           setMarketError(null);
-          setStrike((s) => s ?? m.strikes[Math.floor(m.strikes.length / 2) - 1] ?? null);
+          setStrike((s) => s ?? nearestStrike(m));
           setExpiry((e) => e ?? m.expiries[1] ?? m.expiries[0] ?? null);
         })
         .catch((e) => alive && setMarketError(e.message));
@@ -52,7 +60,6 @@ export default function TradePage() {
     };
   }, []);
 
-  // Default cap: two ladder steps above strike.
   useEffect(() => {
     if (side !== "call" || !market || !strike) return;
     const above = market.strikes.filter((s) => s > strike);
@@ -98,7 +105,7 @@ export default function TradePage() {
     return () => clearInterval(t);
   }, [refreshQuote]);
 
-  // ------------------------------------------------------------ allowance + txs
+  // ------------------------------------------------------------ txs
 
   const collateral = quote ? BigInt(quote.meta.collateralUsdc) : 0n;
 
@@ -109,7 +116,6 @@ export default function TradePage() {
     args: address ? [address, CORE_ADDRESS] : undefined,
     query: { enabled: !!address && isConfigured() },
   });
-
   const { data: usdcBalance } = useReadContract({
     abi: erc20Abi,
     address: USDC_ADDRESS,
@@ -167,81 +173,93 @@ export default function TradePage() {
     });
   };
 
-  // ------------------------------------------------------------ render
+  // ------------------------------------------------------------ derived
 
   const spot = market?.spotUsd;
+  const premiumUsd = quote ? Number(quote.quote.premium) / 1e6 : null;
+  const breakeven =
+    quote && strike && premiumUsd !== null && qtyNum > 0
+      ? side === "put"
+        ? strike - premiumUsd / qtyNum
+        : strike + premiumUsd / qtyNum
+      : null;
 
   return (
-    <div className="space-y-6 pt-10">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-white">Sell BTC options</h1>
-        <div className="flex gap-2">
-          <span className="chip">
-            BTC {spot ? fmtUsd(spot, 0) : "…"} <span className="text-slate-500">Pyth</span>
-          </span>
-          <span className="chip">IV {market ? `${(market.ivAnnualized * 100).toFixed(0)}%` : "…"}</span>
-          <span className="chip">Fees & premiums in USDC</span>
+    <div className="space-y-6 pt-8">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <div className="micro-amber mb-2">{"~/trade"}</div>
+          <h1 className="display text-2xl">SELL BTC OPTIONS</h1>
+        </div>
+        <div className="text-right">
+          <div className="micro">btc / usd · pyth</div>
+          <div className="num display text-2xl">{spot ? fmtUsd(spot, 0) : "—"}</div>
         </div>
       </div>
 
       {!isConfigured() && (
-        <div className="card border-amber-500/40 p-4 text-sm text-amber-300">
-          Contracts are not configured — set NEXT_PUBLIC_CORE_ADDRESS after deployment.
+        <div className="panel border-amber/40 p-4 text-amber">
+          contracts not configured — set NEXT_PUBLIC_CORE_ADDRESS after deployment.
         </div>
       )}
       {marketError && (
-        <div className="card border-rose-500/40 p-4 text-sm text-rose-300">
-          Pricing service unreachable: {marketError}. Start it with{" "}
-          <code className="font-mono">pnpm pricing:dev</code>.
+        <div className="panel border-danger/40 p-4 text-danger">
+          pricing service unreachable — start it with `pnpm pricing:dev`
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
-        {/* ---------------------------------------------------- form */}
-        <div className="card space-y-5 p-6">
-          <div>
-            <span className="label">Strategy</span>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                className={side === "put" ? "btn-primary" : "btn-ghost"}
-                onClick={() => setSide("put")}
-              >
-                Cash-secured put
+      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+        {/* ---------------------------------------------------- builder */}
+        <div className="panel divide-y divide-[rgba(148,163,184,0.14)]">
+          <div className="p-5">
+            <span className="label">strategy</span>
+            <div className="seg max-w-md">
+              <button data-active={side === "put"} onClick={() => setSide("put")}>
+                cash-secured put
               </button>
-              <button
-                className={side === "call" ? "btn-primary" : "btn-ghost"}
-                onClick={() => setSide("call")}
-              >
-                Capped call
+              <button data-active={side === "call"} onClick={() => setSide("call")}>
+                capped call
               </button>
             </div>
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-3 text-steel-500">
               {side === "put"
-                ? "You agree to buy BTC exposure at the strike. Collateral: strike × size. You keep the premium either way."
-                : "You sell upside between strike and cap. Collateral: (cap − strike) × size. You keep the premium either way."}
+                ? "you agree to buy at the strike if btc closes below it. collateral: strike × size."
+                : "you sell the upside between strike and cap. collateral: (cap − strike) × size."}
             </p>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <span className="label">Strike</span>
-              <select
-                className="field"
-                value={strike ?? ""}
-                onChange={(e) => setStrike(Number(e.target.value))}
-              >
-                {market?.strikes.map((s) => (
-                  <option key={s} value={s}>
-                    {fmtUsd(s, 0)}
-                    {spot ? ` (${((s / spot - 1) * 100).toFixed(1)}%)` : ""}
-                  </option>
-                ))}
-              </select>
+          <div className="p-5">
+            <span className="label">strike</span>
+            <div className="overflow-hidden rounded-md border border-hairline">
+              <div className="grid grid-cols-3 border-b border-hairline bg-ink-850 sm:grid-cols-5">
+                {market?.strikes.slice(0, 10).map((s) => {
+                  const isAtm = spot && nearestStrike(market!) === s;
+                  const active = strike === s;
+                  return (
+                    <button
+                      key={s}
+                      onClick={() => setStrike(s)}
+                      className={`num border-b border-r border-hairline px-2 py-2.5 text-[12px] transition last:border-r-0 ${
+                        active
+                          ? "bg-arc-500/15 text-white shadow-[inset_0_0_0_1px_rgba(61,111,232,0.6)]"
+                          : "text-steel-400 hover:bg-ink-800 hover:text-steel-300"
+                      }`}
+                    >
+                      <div>{fmtUsd(s, 0)}</div>
+                      <div className={`text-[10px] ${isAtm ? "text-amber" : "text-steel-500"}`}>
+                        {isAtm ? "atm" : spot ? `${(((s - spot) / spot) * 100).toFixed(1)}%` : ""}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+          </div>
 
+          <div className="grid gap-5 p-5 sm:grid-cols-2">
             {side === "call" && (
               <div>
-                <span className="label">Cap</span>
+                <span className="label">cap</span>
                 <select
                   className="field"
                   value={cap ?? ""}
@@ -257,21 +275,32 @@ export default function TradePage() {
                 </select>
               </div>
             )}
-
             <div>
-              <span className="label">Size (BTC)</span>
+              <span className="label">size · btc</span>
               <input
                 className="field"
                 type="number"
-                min="0.001"
+                min="0.0001"
                 step="0.01"
                 value={qty}
                 onChange={(e) => setQty(e.target.value)}
               />
+              <div className="mt-2 flex gap-1.5">
+                {QTY_PRESETS.map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => setQty(p)}
+                    className={`rounded border border-hairline px-2 py-1 text-[11px] transition ${
+                      qty === p ? "border-arc-500/60 text-white" : "text-steel-500 hover:text-steel-300"
+                    }`}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
             </div>
-
             <div>
-              <span className="label">Expiry (08:00 UTC)</span>
+              <span className="label">expiry · 08:00 utc</span>
               <select
                 className="field"
                 value={expiry ?? ""}
@@ -287,103 +316,112 @@ export default function TradePage() {
           </div>
         </div>
 
-        {/* ---------------------------------------------------- quote panel */}
-        <div className="card flex flex-col p-6">
-          <h2 className="mb-4 font-semibold text-white">Desk quote</h2>
+        {/* ---------------------------------------------------- ticket */}
+        <div className="panel h-fit lg:sticky lg:top-20">
+          <div className="flex items-center justify-between border-b border-hairline px-5 py-3">
+            <span className="micro-amber">{"~/ticket"}</span>
+            <span className="micro">{quoting ? "quoting…" : "desk quote"}</span>
+          </div>
 
-          {!isConnected ? (
-            <p className="text-sm text-slate-400">Connect your wallet to get a quote.</p>
-          ) : quoteError ? (
-            <p className="text-sm text-rose-300">{quoteError}</p>
-          ) : !quote ? (
-            <p className="text-sm text-slate-400">{quoting ? "Quoting…" : "Set parameters to quote."}</p>
-          ) : (
-            <div className="space-y-3 text-sm">
-              <Row label="You receive now" strong>
-                {fmtUsdc(BigInt(quote.quote.premium))}
-              </Row>
-              <Row label="Collateral to lock">{fmtUsdc(collateral)}</Row>
-              <Row label="Fair value (BS)">{fmtUsd(quote.meta.fairValueUsd)}</Row>
-              <Row label="Quote valid until">{fmtTs(Number(quote.quote.quoteDeadline))}</Row>
-              {usdcBalance !== undefined && (
-                <Row label="Your USDC">{fmtUsdc(usdcBalance)}</Row>
-              )}
+          <div className="space-y-4 p-5">
+            {!isConnected ? (
+              <p className="text-steel-500">connect your wallet to get a quote.</p>
+            ) : quoteError ? (
+              <p className="text-danger">{quoteError}</p>
+            ) : !quote ? (
+              <p className="text-steel-500">set parameters to quote.</p>
+            ) : (
+              <>
+                <div>
+                  <div className="micro mb-1">you receive now</div>
+                  <div className="num display text-3xl text-yield">
+                    {fmtUsdc(BigInt(quote.quote.premium))}
+                  </div>
+                  <div className="ttl-bar mt-3" key={quote.quote.nonce} />
+                </div>
 
-              <div className="pt-2">
+                <div className="panel-inset divide-y divide-[rgba(148,163,184,0.1)] text-[12px]">
+                  <Row k="collateral to lock" v={fmtUsdc(collateral)} />
+                  <Row k="fair value · bs" v={fmtUsd(quote.meta.fairValueUsd)} />
+                  {breakeven !== null && <Row k="breakeven at expiry" v={fmtUsd(breakeven, 0)} />}
+                  <Row k="quote expires" v={fmtTs(Number(quote.quote.quoteDeadline))} />
+                  {usdcBalance !== undefined && <Row k="your usdc" v={fmtUsdc(usdcBalance)} />}
+                </div>
+
                 {needsApproval ? (
-                  <button className="btn-primary w-full" disabled={approving} onClick={onApprove}>
-                    {approving ? "Approving…" : "Approve USDC"}
+                  <button
+                    className="btn-primary btn-lg w-full"
+                    disabled={approving}
+                    onClick={onApprove}
+                  >
+                    {approving ? "approving…" : "approve usdc"}
                   </button>
                 ) : (
                   <button
-                    className="btn-primary w-full"
+                    className="btn-primary btn-lg w-full"
                     disabled={selling || !isConfigured()}
                     onClick={onSell}
                   >
-                    {selling
-                      ? "Selling…"
-                      : `Sell ${side} · earn ${fmtUsdc(BigInt(quote.quote.premium))}`}
+                    {selling ? "selling…" : `sell ${side} · collect premium`}
                   </button>
                 )}
-              </div>
 
-              {sellError && (
-                <p className="break-all text-xs text-rose-300">
-                  {sellError.message.split("\n")[0]}
-                </p>
-              )}
-              {sold && sellHash && (
-                <div className="rounded-xl border border-mint-500/40 bg-mint-500/10 p-3 text-xs">
-                  <div className="mb-1 font-semibold text-mint-300">
-                    Filled — finalized in under a second on Arc.
+                {sellError && (
+                  <p className="break-all text-[11px] text-danger">
+                    {sellError.message.split("\n")[0]}
+                  </p>
+                )}
+                {sold && sellHash && (
+                  <div className="panel-inset border-yield/30 p-3 text-[12px]">
+                    <div className="mb-1 flex items-center gap-2 font-semibold text-yield">
+                      <span className="dot bg-yield" /> filled · finalized in &lt;1s
+                    </div>
+                    <a
+                      className="text-arc-300 underline underline-offset-2"
+                      href={`${EXPLORER_URL}/tx/${sellHash}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      view on arcscan
+                    </a>
+                    <button
+                      className="ml-4 text-steel-500 underline underline-offset-2"
+                      onClick={() => {
+                        resetSell();
+                        refreshQuote();
+                      }}
+                    >
+                      new trade
+                    </button>
                   </div>
-                  <a
-                    className="text-mint-400 underline"
-                    href={`${EXPLORER_URL}/tx/${sellHash}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    View on Arcscan
-                  </a>
-                  <button
-                    className="ml-3 text-slate-400 underline"
-                    onClick={() => {
-                      resetSell();
-                      refreshQuote();
-                    }}
-                  >
-                    New trade
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
+                )}
+              </>
+            )}
+          </div>
 
-          <p className="mt-auto pt-4 text-[11px] leading-relaxed text-slate-500">
-            Quotes are signed by the desk and verified on-chain. Settlement uses Pyth's first
-            published price after expiry — claiming later never changes the outcome.
-          </p>
+          <div className="border-t border-hairline px-5 py-3">
+            <p className="micro !normal-case !tracking-normal leading-relaxed">
+              quotes are eip-712 signed by the desk and verified on-chain. settlement reads
+              pyth's first tick at/after expiry — claiming later never changes the outcome.
+            </p>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-function Row({
-  label,
-  children,
-  strong,
-}: {
-  label: string;
-  children: React.ReactNode;
-  strong?: boolean;
-}) {
+function nearestStrike(m: Market): number {
+  return m.strikes.reduce((a, b) =>
+    Math.abs(b - m.spotUsd) < Math.abs(a - m.spotUsd) ? b : a,
+  );
+}
+
+function Row({ k, v }: { k: string; v: string }) {
   return (
-    <div className="flex items-center justify-between gap-4">
-      <span className="text-slate-400">{label}</span>
-      <span className={strong ? "text-base font-semibold text-mint-300" : "text-slate-200"}>
-        {children}
-      </span>
+    <div className="flex items-center justify-between px-3 py-2">
+      <span className="text-steel-500">{k}</span>
+      <span className="num text-steel-300">{v}</span>
     </div>
   );
 }

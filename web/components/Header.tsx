@@ -8,9 +8,9 @@ import { arcTestnet } from "@/lib/chain";
 import { shortAddr } from "@/lib/format";
 
 const nav = [
-  { href: "/", label: "Overview" },
-  { href: "/trade", label: "Trade" },
-  { href: "/positions", label: "Positions" },
+  { href: "/", label: "earn" },
+  { href: "/trade", label: "trade" },
+  { href: "/positions", label: "positions" },
 ];
 
 export function Header() {
@@ -23,21 +23,21 @@ export function Header() {
   const wrongChain = isConnected && chainId !== arcTestnet.id;
 
   return (
-    <header className="sticky top-0 z-20 border-b border-ink-700/60 bg-ink-950/90 backdrop-blur">
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4">
-        <div className="flex items-center gap-8">
-          <Link href="/" className="text-lg font-bold tracking-tight text-white">
-            arca<span className="text-mint-400">num</span>
+    <header className="sticky top-0 z-20 border-b border-hairline bg-ink-950/85 backdrop-blur">
+      <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-4">
+        <div className="flex items-center gap-10">
+          <Link href="/" className="font-display text-[15px] font-bold tracking-tight text-white">
+            arcanum<span className="text-amber">_</span>
           </Link>
-          <nav className="hidden gap-1 sm:flex">
+          <nav className="hidden items-center gap-6 sm:flex">
             {nav.map((n) => (
               <Link
                 key={n.href}
                 href={n.href}
-                className={`rounded-lg px-3 py-1.5 text-sm transition ${
+                className={`font-mono text-[12px] tracking-wider transition ${
                   pathname === n.href
-                    ? "bg-ink-800 text-mint-300"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "text-white underline decoration-arc-500 decoration-2 underline-offset-8"
+                    : "text-steel-400 hover:text-steel-300"
                 }`}
               >
                 {n.label}
@@ -46,22 +46,26 @@ export function Header() {
           </nav>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="chip hidden md:inline-flex">Arc Testnet</span>
+        <div className="flex items-center gap-3">
+          <span className="hidden items-center gap-2 rounded-md border border-hairline px-2.5 py-1.5 md:inline-flex">
+            <span className="dot bg-yield" />
+            <span className="micro !text-steel-400">arc testnet</span>
+          </span>
           {!isConnected ? (
             <button
               className="btn-primary"
               disabled={isPending}
               onClick={() => connect({ connector: connectors[0] })}
             >
-              {isPending ? "Connecting…" : "Connect wallet"}
+              {isPending ? "connecting…" : "connect"}
             </button>
           ) : wrongChain ? (
             <button className="btn-primary" onClick={() => switchChain({ chainId: arcTestnet.id })}>
-              Switch to Arc
+              switch to arc
             </button>
           ) : (
-            <button className="btn-ghost font-mono text-xs" onClick={() => disconnect()}>
+            <button className="btn-ghost normal-case" onClick={() => disconnect()}>
+              <span className="dot bg-yield" />
               {shortAddr(address!)}
             </button>
           )}

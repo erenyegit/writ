@@ -16,6 +16,8 @@ import { fmtPrice8, fmtQty8, fmtTs, fmtUsdc } from "@/lib/format";
 import { fetchSettlementUpdate } from "@/lib/hermes";
 import { wagmiConfig } from "@/lib/wagmi";
 
+const COLS = "grid-cols-[64px_1.4fr_1fr_1.4fr_1fr_1fr_1.1fr_auto]";
+
 export default function PositionsPage() {
   const { address, isConnected } = useAccount();
 
@@ -41,31 +43,48 @@ export default function PositionsPage() {
     if (!ids || !positions) return [];
     return ids
       .map((id, i) => ({ id, pos: positions[i]?.result as OnchainPosition | undefined }))
-      .filter((r): r is { id: bigint; pos: OnchainPosition } => !!r.pos);
+      .filter((r): r is { id: bigint; pos: OnchainPosition } => !!r.pos)
+      .reverse();
   }, [ids, positions]);
 
+  const refresh = () => {
+    refetchIds();
+    refetchPositions();
+  };
+
   return (
-    <div className="space-y-6 pt-10">
-      <h1 className="text-2xl font-bold text-white">Your positions</h1>
+    <div className="space-y-6 pt-8">
+      <div>
+        <div className="micro-amber mb-2">{"~/positions"}</div>
+        <h1 className="display text-2xl">YOUR BOOK</h1>
+      </div>
 
       {!isConnected ? (
-        <p className="text-sm text-slate-400">Connect your wallet to see positions.</p>
+        <p className="text-steel-500">connect your wallet to see positions.</p>
       ) : !isConfigured() ? (
-        <p className="text-sm text-amber-300">Contracts not configured yet.</p>
+        <p className="text-amber">contracts not configured yet.</p>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-slate-400">No positions yet — write your first option on the Trade page.</p>
+        <div className="panel p-8 text-center text-steel-500">
+          no positions yet — write your first option on the{" "}
+          <a href="/trade" className="text-arc-300 underline underline-offset-2">
+            trade
+          </a>{" "}
+          page.
+        </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="panel overflow-x-auto">
+          <div className={`thead hidden min-w-[860px] gap-3 lg:grid ${COLS}`}>
+            <span>type</span>
+            <span>strike</span>
+            <span>size</span>
+            <span>expiry</span>
+            <span>premium</span>
+            <span>collateral</span>
+            <span>status</span>
+            <span />
+          </div>
           {rows.map(({ id, pos }) => (
-            <PositionCard
-              key={id.toString()}
-              id={id}
-              pos={pos}
-              onSettled={() => {
-                refetchIds();
-                refetchPositions();
-              }}
-            />
+            <PositionRow key={id.toString()} id={id} pos={pos} onSettled={refresh} />
           ))}
         </div>
       )}
@@ -73,7 +92,7 @@ export default function PositionsPage() {
   );
 }
 
-function PositionCard({
+function PositionRow({
   id,
   pos,
   onSettled,
@@ -97,16 +116,13 @@ function PositionCard({
     setSettling(true);
     setError(null);
     try {
-      // 1. Archived Pyth update for the first tick at/after expiry (Hermes benchmarks).
       const updates = await fetchSettlementUpdate(Number(pos.expiry));
-      // 2. Exact update fee (paid in Arc's native USDC).
       const fee = await readContract(wagmiConfig, {
         abi: pythAbi,
         address: PYTH_ADDRESS,
         functionName: "getUpdateFee",
         args: [updates],
       });
-      // 3. Settle.
       const oracleData = encodeAbiParameters([{ type: "bytes[]" }], [updates]);
       const hash = await writeContractAsync({
         abi: coreAbi,
@@ -125,71 +141,61 @@ function PositionCard({
   };
 
   return (
-    <div className="card space-y-3 p-5 text-sm">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span
-            className={`rounded-md px-2 py-0.5 text-xs font-bold ${
-              pos.isPut ? "bg-rose-500/15 text-rose-300" : "bg-sky-500/15 text-sky-300"
-            }`}
-          >
-            {pos.isPut ? "PUT" : "CALL"}
-          </span>
-          <span className="font-semibold text-white">
-            {fmtPrice8(pos.strike)}
-            {!pos.isPut && <span className="text-slate-400"> → {fmtPrice8(pos.cap)}</span>}
-          </span>
-          <span className="text-slate-400">· {fmtQty8(pos.qty)}</span>
-        </div>
+    <div className="border-b border-hairline last:border-b-0">
+      <div className={`trow min-w-[860px] !border-b-0 text-[12px] lg:grid ${COLS}`}>
         <span
-          className={`text-xs font-medium ${
-            settled ? "text-slate-400" : expired ? "text-amber-300" : "text-mint-300"
+          className={`num inline-flex w-12 justify-center rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+            pos.isPut ? "bg-danger/10 text-danger" : "bg-arc-500/15 text-arc-300"
           }`}
         >
-          {settled ? "Settled" : expired ? "Awaiting settlement" : "Open"}
+          {pos.isPut ? "put" : "call"}
+        </span>
+        <span className="num text-white">
+          {fmtPrice8(pos.strike)}
+          {!pos.isPut && <span className="text-steel-500"> → {fmtPrice8(pos.cap)}</span>}
+        </span>
+        <span className="num text-steel-300">{fmtQty8(pos.qty)}</span>
+        <span className="num text-steel-300">{fmtTs(pos.expiry)}</span>
+        <span className="num tick">{fmtUsdc(pos.premium)}</span>
+        <span className="num text-steel-300">{fmtUsdc(pos.collateral)}</span>
+        <span>
+          {settled ? (
+            <span className="text-steel-500">
+              settled · {fmtPrice8(pos.settlementPrice)}
+            </span>
+          ) : expired ? (
+            <span className="text-amber">awaiting settlement</span>
+          ) : (
+            <span className="tick">open</span>
+          )}
+        </span>
+        <span className="justify-self-end">
+          {open && expired ? (
+            <button className="btn-ghost" disabled={settling} onClick={onSettle}>
+              {settling ? "settling…" : "settle"}
+            </button>
+          ) : settled ? (
+            <span className="num text-steel-400">+{fmtUsdc(refund)} back</span>
+          ) : (
+            <span className="micro">#{id.toString()}</span>
+          )}
         </span>
       </div>
-
-      <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
-        <Cell k="Expiry" v={fmtTs(pos.expiry)} />
-        <Cell k="Premium received" v={fmtUsdc(pos.premium)} />
-        <Cell k="Collateral" v={fmtUsdc(pos.collateral)} />
-        {settled ? (
-          <>
-            <Cell k="Settlement price" v={fmtPrice8(pos.settlementPrice)} />
-            <Cell k="Desk payout" v={fmtUsdc(pos.payout)} />
-            <Cell k="Returned to you" v={fmtUsdc(refund)} />
-          </>
-        ) : (
-          <Cell k="Position ID" v={`#${id.toString()}`} />
-        )}
-      </div>
-
-      {open && expired && (
-        <button className="btn-primary w-full" disabled={settling} onClick={onSettle}>
-          {settling ? "Settling…" : "Settle at expiry price"}
-        </button>
+      {(error || settleTx) && (
+        <div className="px-4 pb-3 text-[11px]">
+          {error && <span className="text-danger">{error}</span>}
+          {settleTx && (
+            <a
+              className="text-arc-300 underline underline-offset-2"
+              href={`${EXPLORER_URL}/tx/${settleTx}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              settlement tx on arcscan
+            </a>
+          )}
+        </div>
       )}
-      {error && <p className="break-all text-xs text-rose-300">{error}</p>}
-      {settleTx && (
-        <a
-          className="block text-xs text-mint-400 underline"
-          href={`${EXPLORER_URL}/tx/${settleTx}`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Settlement tx on Arcscan
-        </a>
-      )}
-    </div>
-  );
-}
-
-function Cell({ k, v }: { k: string; v: string }) {
-  return (
-    <div className="flex justify-between border-b border-ink-700/40 py-1">
-      <span className="text-slate-500">{k}</span>
-      <span className="text-slate-200">{v}</span>
     </div>
   );
 }

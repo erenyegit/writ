@@ -3,33 +3,120 @@
 @tailwind utilities;
 
 body {
-  @apply bg-ink-950 text-slate-200 antialiased;
+  @apply bg-ink-950 font-mono text-[13px] leading-relaxed text-steel-300 antialiased;
+  background-image: radial-gradient(
+      ellipse 80% 50% at 50% -20%,
+      rgba(61, 111, 232, 0.12),
+      transparent
+    ),
+    linear-gradient(#04070d, #04070d);
 }
 
-.card {
-  @apply rounded-2xl border border-ink-600/60 bg-ink-900/80 backdrop-blur;
+::selection {
+  @apply bg-arc-500/40 text-white;
 }
 
-.chip {
-  @apply inline-flex items-center gap-1.5 rounded-full border border-ink-600 bg-ink-800 px-3 py-1 text-xs text-slate-300;
+/* ---------------------------------------------------------------- panels */
+
+.panel {
+  @apply rounded-lg border border-hairline bg-ink-900;
 }
+
+.panel-inset {
+  @apply rounded-md border border-hairline bg-ink-850;
+}
+
+/* ---------------------------------------------------------------- type */
+
+.micro {
+  /* Arc-style {MICRO LABEL} */
+  @apply font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-steel-500;
+}
+
+.micro-amber {
+  @apply micro text-amber;
+}
+
+.display {
+  @apply font-display font-bold tracking-tight text-white;
+}
+
+.num {
+  @apply font-mono tabular-nums;
+}
+
+/* ---------------------------------------------------------------- buttons */
 
 .btn {
-  @apply inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40;
+  @apply inline-flex h-9 items-center justify-center gap-2 rounded-md px-4 font-mono text-[12px] font-semibold uppercase tracking-wider transition disabled:cursor-not-allowed disabled:opacity-35;
 }
 
 .btn-primary {
-  @apply btn bg-mint-500 text-ink-950 hover:bg-mint-400;
+  @apply btn bg-arc-500 text-white hover:bg-arc-400;
 }
 
 .btn-ghost {
-  @apply btn border border-ink-600 bg-transparent text-slate-200 hover:border-mint-500/60 hover:text-mint-300;
+  @apply btn border border-hairline bg-transparent text-steel-300 hover:border-arc-500/60 hover:text-white;
 }
 
+.btn-lg {
+  @apply h-11 px-6 text-[13px];
+}
+
+/* ---------------------------------------------------------------- fields */
+
 .field {
-  @apply w-full rounded-xl border border-ink-600 bg-ink-800 px-3 py-2.5 text-sm text-slate-100 outline-none focus:border-mint-500/70;
+  @apply h-10 w-full rounded-md border border-hairline bg-ink-850 px-3 font-mono text-[13px] text-white outline-none transition focus:border-arc-500/70;
 }
 
 .label {
-  @apply mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-400;
+  @apply micro mb-2 block;
+}
+
+/* ---------------------------------------------------------------- table */
+
+.trow {
+  @apply grid items-center gap-3 border-b border-hairline px-4 py-3 last:border-b-0;
+}
+
+.thead {
+  @apply micro border-b border-hairline px-4 py-2.5;
+}
+
+/* ---------------------------------------------------------------- misc */
+
+.dot {
+  @apply inline-block h-1.5 w-1.5 rounded-full;
+}
+
+.tick {
+  @apply text-yield;
+}
+
+/* segmented control */
+.seg {
+  @apply grid grid-cols-2 gap-px overflow-hidden rounded-md border border-hairline bg-ink-700/40 p-px;
+}
+
+.seg > button {
+  @apply h-9 font-mono text-[12px] font-semibold uppercase tracking-wider text-steel-400 transition;
+}
+
+.seg > button[data-active="true"] {
+  @apply rounded-[5px] bg-ink-800 text-white shadow-[inset_0_0_0_1px_rgba(61,111,232,0.5)];
+}
+
+/* quote ttl bar */
+@keyframes drain {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+
+.ttl-bar {
+  @apply h-0.5 rounded-full bg-arc-500;
+  animation: drain 60s linear forwards;
 }

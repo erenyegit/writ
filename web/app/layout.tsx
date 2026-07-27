@@ -1,25 +1,41 @@
 import type { Metadata } from "next";
+import { IBM_Plex_Mono, Space_Grotesk } from "next/font/google";
 
 import { Header } from "@/components/Header";
 
 import { Providers } from "./providers";
 import "./globals.css";
 
+const display = Space_Grotesk({
+  subsets: ["latin"],
+  weight: ["500", "700"],
+  variable: "--font-display",
+});
+
+const mono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-mono",
+});
+
 export const metadata: Metadata = {
-  title: "Arcanum — Options yield on Arc",
+  title: "Arcanum — Earn yield upfront, in USDC, on Arc",
   description:
-    "Sell cash-settled BTC options, receive premiums up front in USDC. Built on Arc: USDC gas, sub-second finality.",
+    "Sell cash-settled BTC options and receive the premium instantly in USDC. Fully collateralized, oracle-settled, built on Arc.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${display.variable} ${mono.variable}`}>
       <body>
         <Providers>
           <Header />
           <main className="mx-auto w-full max-w-6xl px-4 pb-24">{children}</main>
-          <footer className="border-t border-ink-700/60 py-6 text-center text-xs text-slate-500">
-            Arcanum · Arc Testnet · unaudited MVP — testnet funds only
+          <footer className="border-t border-hairline py-5">
+            <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4">
+              <span className="micro">arcanum · options desk on arc</span>
+              <span className="micro">testnet · unaudited mvp · not investment advice</span>
+            </div>
           </footer>
         </Providers>
       </body>

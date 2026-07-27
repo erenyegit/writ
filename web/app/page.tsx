@@ -1,89 +1,179 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useReadContracts } from "wagmi";
 
-const features = [
-  {
-    title: "Premiums up front",
-    body: "Sell a cash-secured put or a capped call on BTC. The desk pays your premium in USDC the moment the trade executes — not at expiry.",
-  },
-  {
-    title: "Fully collateralized, never liquidated",
-    body: "Every position locks its maximum possible payout at open. No margin calls, no liquidations, no pooled risk with other writers.",
-  },
-  {
-    title: "Oracle-true settlement",
-    body: "Expiries settle against Pyth's first published BTC price after the expiry timestamp — when you settle can never change what you get.",
-  },
-];
+import { coreAbi } from "@/lib/abi";
+import { CORE_ADDRESS, isConfigured } from "@/lib/addresses";
+import { getMarket, type Market } from "@/lib/api";
+import { fmtUsd, fmtUsdc } from "@/lib/format";
 
-const arcPoints = [
-  ["Gas in USDC", "Fees are stable and denominated in dollars — no separate gas token."],
-  ["Sub-second finality", "Trades and settlements are final on inclusion. No confirmations screen."],
-  ["USDC-native settlement", "Collateral, premiums and payouts are all the same asset: USDC."],
-  ["Privacy roadmap", "Position sizes move to encrypted amounts as Arc's privacy stack ships."],
-] as const;
+export default function EarnPage() {
+  const [market, setMarket] = useState<Market | null>(null);
 
-export default function Home() {
+  useEffect(() => {
+    let alive = true;
+    const load = () => getMarket().then((m) => alive && setMarket(m)).catch(() => {});
+    load();
+    const t = setInterval(load, 20_000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, []);
+
+  const { data: deskStats } = useReadContracts({
+    contracts: [
+      { abi: coreAbi, address: CORE_ADDRESS, functionName: "deskBalance" },
+      { abi: coreAbi, address: CORE_ADDRESS, functionName: "totalOpenCollateral" },
+    ],
+    query: { enabled: isConfigured(), refetchInterval: 15_000 },
+  });
+  const deskBalance = deskStats?.[0]?.result as bigint | undefined;
+  const openCollateral = deskStats?.[1]?.result as bigint | undefined;
+
   return (
-    <div className="space-y-16 pt-16">
-      <section className="space-y-6 text-center">
-        <span className="chip mx-auto">Cash-settled BTC options · Arc Testnet</span>
-        <h1 className="mx-auto max-w-3xl text-4xl font-bold tracking-tight text-white sm:text-5xl">
-          Options yield, settled in <span className="text-mint-400">USDC</span>, on Arc
-        </h1>
-        <p className="mx-auto max-w-2xl text-slate-400">
-          Arcanum is an options desk built for Arc: write covered strategies on BTC, get the
-          premium instantly, and let the oracle settle the rest. No liquidations. No gas token.
-          No waiting.
-        </p>
-        <div className="flex justify-center gap-3">
-          <Link href="/trade" className="btn-primary">
-            Start earning premium
-          </Link>
-          <Link href="/positions" className="btn-ghost">
-            View positions
-          </Link>
+    <div className="space-y-10 pt-10">
+      {/* ------------------------------------------------------------ hero */}
+      <section className="panel relative overflow-hidden">
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage:
+              "radial-gradient(ellipse 60% 80% at 85% 20%, rgba(61,111,232,0.18), transparent), repeating-linear-gradient(90deg, rgba(148,163,184,0.04) 0 1px, transparent 1px 80px)",
+          }}
+        />
+        <div className="relative flex flex-col justify-between gap-8 p-8 sm:p-10 lg:flex-row lg:items-end">
+          <div className="max-w-xl space-y-5">
+            <div className="micro-amber">{"{ options desk · arc l1 }"}</div>
+            <h1 className="display text-4xl leading-[1.05] sm:text-5xl">
+              EARN YIELD
+              <br />
+              UPFRONT<span className="text-arc-400">.</span> IN USDC
+              <span className="text-arc-400">.</span>
+            </h1>
+            <p className="max-w-md text-steel-400">
+              Pick a strike. Sell a fully collateralized BTC option. The premium hits your
+              wallet the moment the trade clears — settlement is the oracle's job, not yours.
+            </p>
+            <div className="flex gap-3 pt-1">
+              <Link href="/trade" className="btn-primary btn-lg">
+                sell options
+              </Link>
+              <Link href="/positions" className="btn-ghost btn-lg">
+                positions
+              </Link>
+            </div>
+          </div>
+
+          <div className="shrink-0 space-y-1 text-right">
+            <div className="micro">btc / usd · pyth</div>
+            <div className="num display text-4xl">
+              {market ? fmtUsd(market.spotUsd, 0) : "—"}
+            </div>
+            <div className="micro">
+              iv {market ? `${(market.ivAnnualized * 100).toFixed(0)}%` : "—"} · finality
+              &lt;1s · gas in usdc
+            </div>
+          </div>
         </div>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        {features.map((f) => (
-          <div key={f.title} className="card p-6">
-            <h3 className="mb-2 font-semibold text-white">{f.title}</h3>
-            <p className="text-sm leading-relaxed text-slate-400">{f.body}</p>
+      {/* ------------------------------------------------------------ stats */}
+      <section className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-hairline bg-ink-700/30 lg:grid-cols-4">
+        {[
+          ["desk liquidity", deskBalance !== undefined ? fmtUsdc(deskBalance) : "—"],
+          ["open collateral", openCollateral !== undefined ? fmtUsdc(openCollateral) : "—"],
+          ["settlement oracle", "pyth · first tick after expiry"],
+          ["collateralization", "100% · no liquidations"],
+        ].map(([k, v]) => (
+          <div key={k} className="bg-ink-900 px-5 py-4">
+            <div className="micro mb-1.5">{k}</div>
+            <div className="num text-[15px] text-white">{v}</div>
           </div>
         ))}
       </section>
 
-      <section className="card p-8">
-        <h2 className="mb-6 text-xl font-semibold text-white">Why Arc changes the product</h2>
-        <div className="grid gap-6 sm:grid-cols-2">
-          {arcPoints.map(([title, body]) => (
-            <div key={title} className="flex gap-3">
-              <div className="mt-1 h-2 w-2 shrink-0 rounded-full bg-mint-400" />
-              <div>
-                <div className="font-medium text-slate-200">{title}</div>
-                <div className="text-sm text-slate-400">{body}</div>
-              </div>
-            </div>
-          ))}
+      {/* ------------------------------------------------------------ products */}
+      <section className="panel overflow-hidden">
+        <div className="flex items-center justify-between border-b border-hairline px-4 py-3">
+          <span className="micro-amber">{"~/products"}</span>
+          <span className="micro">cash-settled · european · usdc collateral</span>
         </div>
+
+        <div className="thead hidden grid-cols-[1.2fr_2fr_1.2fr_1fr_auto] sm:grid">
+          <span>strategy</span>
+          <span>you agree to</span>
+          <span>collateral</span>
+          <span>premium</span>
+          <span />
+        </div>
+
+        {[
+          {
+            name: "cash-secured put",
+            desc: "buy the dip at your strike — paid to wait",
+            coll: "strike × size",
+            side: "put",
+          },
+          {
+            name: "capped call",
+            desc: "sell upside between strike and cap",
+            coll: "(cap − strike) × size",
+            side: "call",
+          },
+        ].map((p) => (
+          <div key={p.side} className="trow grid-cols-1 sm:grid-cols-[1.2fr_2fr_1.2fr_1fr_auto]">
+            <span className="font-semibold text-white">{p.name}</span>
+            <span className="text-steel-400">{p.desc}</span>
+            <span className="num text-steel-300">{p.coll}</span>
+            <span className="num tick">instant, upfront</span>
+            <Link href={`/trade?side=${p.side}`} className="btn-ghost">
+              sell {p.side}s
+            </Link>
+          </div>
+        ))}
       </section>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold text-white">How it works</h2>
-        <ol className="grid gap-4 sm:grid-cols-4">
-          {[
-            "Pick a side: cash-secured put or capped call on BTC",
-            "Get a live Black-Scholes quote from the desk",
-            "Lock USDC collateral — premium lands instantly",
-            "After expiry, settle against Pyth's price at expiry",
-          ].map((step, i) => (
-            <li key={step} className="card p-5">
-              <div className="mb-2 font-mono text-mint-400">0{i + 1}</div>
-              <div className="text-sm text-slate-300">{step}</div>
-            </li>
-          ))}
-        </ol>
+      {/* ------------------------------------------------------------ mechanics */}
+      <section className="grid gap-6 lg:grid-cols-2">
+        <div className="panel p-6">
+          <div className="micro-amber mb-5">{"~/how-it-works"}</div>
+          <ol className="space-y-4">
+            {[
+              ["01", "request a quote — black-scholes priced against live pyth spot"],
+              ["02", "desk signs it. contract verifies the signature on-chain"],
+              ["03", "collateral locks, premium lands in your wallet. same block"],
+              ["04", "after expiry: first pyth tick at/after expiry settles the trade"],
+            ].map(([n, s]) => (
+              <li key={n} className="flex gap-4 border-b border-hairline pb-4 last:border-0 last:pb-0">
+                <span className="num text-arc-400">{n}</span>
+                <span className="text-steel-300">{s}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <div className="panel p-6">
+          <div className="micro-amber mb-5">{"~/why-arc"}</div>
+          <div className="space-y-4">
+            {[
+              ["usdc is gas", "collateral, premiums, payouts and fees — one asset"],
+              ["deterministic finality", "trades are final on inclusion, under a second"],
+              ["oracle-true settlement", "when you claim can never change what you get"],
+              ["privacy roadmap", "position sizes go confidential as arc's privacy stack ships"],
+            ].map(([k, v]) => (
+              <div key={k} className="flex gap-4 border-b border-hairline pb-4 last:border-0 last:pb-0">
+                <span className="dot mt-1.5 shrink-0 bg-arc-500" />
+                <div>
+                  <div className="font-semibold text-white">{k}</div>
+                  <div className="text-steel-400">{v}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </section>
     </div>
   );
