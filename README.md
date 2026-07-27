@@ -106,6 +106,13 @@ Then:
 | Pyth | `0x2880aB155794e7179c9eE2e38200202908C17B43` |
 | BTC/USD feed id | `0xe62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43` |
 
+### Current deployment (Arc testnet)
+
+| Contract | Address |
+| --- | --- |
+| ArcanumOptions | `0x7cf9c13265ce1c3f953f868a4ad30728a616892b` |
+| PythAdapter | `0x090c3b72dfdd259f8c63b75421a259132c947c1d` |
+
 ## Design notes
 
 **Scales.** Prices and quantities use 1e8 (Pyth-native for BTC/USD); USDC uses 1e6.
