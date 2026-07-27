@@ -16,7 +16,7 @@ import { fmtTs, fmtUsd, fmtUsdc } from "@/lib/format";
 
 type Side = "put" | "call";
 
-const QTY_PRESETS = ["0.01", "0.05", "0.1", "0.25"];
+const QTY_PRESETS = ["0.0002", "0.001", "0.01", "0.1"];
 
 export default function TradePage() {
   const { address, isConnected } = useAccount();
@@ -26,7 +26,7 @@ export default function TradePage() {
   const [side, setSide] = useState<Side>("put");
   const [strike, setStrike] = useState<number | null>(null);
   const [cap, setCap] = useState<number | null>(null);
-  const [qty, setQty] = useState("0.1");
+  const [qty, setQty] = useState("0.001");
   const [expiry, setExpiry] = useState<number | null>(null);
   const [quote, setQuote] = useState<SignedQuote | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
@@ -175,6 +175,12 @@ export default function TradePage() {
 
   // ------------------------------------------------------------ derived
 
+  const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
+  useEffect(() => {
+    const t = setInterval(() => setNowSec(Math.floor(Date.now() / 1000)), 5_000);
+    return () => clearInterval(t);
+  }, []);
+
   const spot = market?.spotUsd;
   const premiumUsd = quote ? Number(quote.quote.premium) / 1e6 : null;
   const breakeven =
@@ -183,6 +189,16 @@ export default function TradePage() {
         ? strike - premiumUsd / qtyNum
         : strike + premiumUsd / qtyNum
       : null;
+  const insufficient = usdcBalance !== undefined && quote !== null && usdcBalance < collateral;
+  const maxSize =
+    usdcBalance !== undefined && strike
+      ? side === "put"
+        ? Math.floor((Number(usdcBalance) / 1e6 / strike) * 1e4) / 1e4
+        : cap && cap > strike
+          ? Math.floor((Number(usdcBalance) / 1e6 / (cap - strike)) * 1e4) / 1e4
+          : 0
+      : null;
+  const quoteExpired = quote !== null && nowSec > Number(quote.quote.quoteDeadline);
 
   return (
     <div className="space-y-6 pt-8">
@@ -348,7 +364,18 @@ export default function TradePage() {
                   {usdcBalance !== undefined && <Row k="your usdc" v={fmtUsdc(usdcBalance)} />}
                 </div>
 
-                {needsApproval ? (
+                {insufficient ? (
+                  <div className="panel-inset border-danger/40 p-3 text-[12px] leading-relaxed text-danger">
+                    insufficient usdc — this trade locks {fmtUsdc(collateral)} but you hold{" "}
+                    {fmtUsdc(usdcBalance!)}.
+                    {maxSize ? ` max size at this strike ≈ ${maxSize} btc.` : ""} top up at
+                    faucet.circle.com.
+                  </div>
+                ) : quoteExpired ? (
+                  <button className="btn-ghost btn-lg w-full" onClick={refreshQuote}>
+                    quote expired — refresh
+                  </button>
+                ) : needsApproval ? (
                   <button
                     className="btn-primary btn-lg w-full"
                     disabled={approving}
