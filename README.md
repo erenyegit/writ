@@ -33,8 +33,9 @@ signed trade.
 
 ```
 contracts/   Foundry — WritOptions core, PythAdapter, tests (36 passing incl. fuzz)
-pricing/     TypeScript desk: Black-Scholes quoting + EIP-712 signing (Hono service)
-web/         Next.js app: trade + positions, wagmi/viem against Arc testnet
+web/         Next.js app: trade + positions UI, plus the desk itself served as
+             /api routes (Black-Scholes quoting + EIP-712 signing) — one deploy
+pricing/     settlement keeper script + optional standalone desk service
 ```
 
 ## Architecture
@@ -69,13 +70,10 @@ cd contracts
 npm install && forge install foundry-rs/forge-std
 forge test
 
-# 2. Pricing desk (quotes signed with a dev key by default)
+# 2. App (UI + desk API in one — quotes signed with a dev key by default)
 cd ../
 pnpm install
-pnpm pricing:dev        # http://localhost:8787  (/health, /market, /quote)
-
-# 3. Web app
-pnpm web:dev            # http://localhost:3000
+pnpm web:dev            # http://localhost:3000  (+ /api/market, /api/quote)
 ```
 
 ## Deploy to Arc testnet
@@ -89,11 +87,17 @@ forge script script/Deploy.s.sol --rpc-url arc_testnet --broadcast
 
 Then:
 
-1. Put the deployed core address into `pricing/.env` (`CORE_ADDRESS`) and
-   `web/.env.local` (`NEXT_PUBLIC_CORE_ADDRESS`).
+1. Put the deployed core address into `web/.env.local` (`NEXT_PUBLIC_CORE_ADDRESS`)
+   and set `QUOTER_PRIVATE_KEY` (the desk signer) for the API routes.
 2. Fund the desk: `cast send $USDC "approve(address,uint256)" <core> <amount>` then
    `cast send <core> "depositDesk(uint256)" <amount>` from the owner account.
 3. Get testnet USDC from <https://faucet.circle.com>.
+
+### Hosting (Vercel)
+
+The whole app — UI and desk — deploys as one Vercel project: root directory `web`,
+environment variables `NEXT_PUBLIC_CORE_ADDRESS`, `CORE_ADDRESS` and
+`QUOTER_PRIVATE_KEY`. No separate server is required.
 
 ### Arc testnet constants
 

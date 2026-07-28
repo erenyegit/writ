@@ -220,7 +220,7 @@ export default function TradePage() {
       )}
       {marketError && (
         <div className="panel border-danger/40 p-4 text-danger">
-          pricing service unreachable — start it with `pnpm pricing:dev`
+          desk api unreachable — retrying shortly ({marketError})
         </div>
       )}
 

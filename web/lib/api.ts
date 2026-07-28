@@ -1,4 +1,4 @@
-import { PRICING_URL } from "./addresses";
+/** Desk endpoints are served by this app's own /api routes (Vercel functions). */
 
 export interface Market {
   spotUsd: number;
@@ -33,7 +33,7 @@ export interface SignedQuote {
 }
 
 export async function getMarket(): Promise<Market> {
-  const res = await fetch(`${PRICING_URL}/market`);
+  const res = await fetch(`/api/market`);
   if (!res.ok) throw new Error(`market: ${res.status}`);
   return res.json();
 }
@@ -54,7 +54,7 @@ export async function getQuote(params: {
     expiry: String(params.expiry),
   });
   if (params.cap !== undefined) q.set("cap", String(params.cap));
-  const res = await fetch(`${PRICING_URL}/quote?${q.toString()}`);
+  const res = await fetch(`/api/quote?${q.toString()}`);
   const body = await res.json();
   if (!res.ok) throw new Error(body.error ?? `quote: ${res.status}`);
   return body;

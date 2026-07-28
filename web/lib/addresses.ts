@@ -10,8 +10,6 @@ export const PYTH_ADDRESS = (process.env.NEXT_PUBLIC_PYTH_ADDRESS ??
 export const BTC_USD_FEED_ID = (process.env.NEXT_PUBLIC_BTC_USD_FEED_ID ??
   "0xe62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43") as `0x${string}`;
 
-export const PRICING_URL = process.env.NEXT_PUBLIC_PRICING_URL ?? "http://localhost:8787";
-
 export const EXPLORER_URL = "https://testnet.arcscan.app";
 
 export const isConfigured = () =>
