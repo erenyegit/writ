@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
-/// @notice Minimal vendored subset of the Pyth price feed structs used by Arcanum.
+/// @notice Minimal vendored subset of the Pyth price feed structs used by Writ.
 library PythStructs {
     struct Price {
         int64 price;
@@ -17,7 +17,7 @@ library PythStructs {
     }
 }
 
-/// @notice Minimal vendored subset of the IPyth interface used by Arcanum.
+/// @notice Minimal vendored subset of the IPyth interface used by Writ.
 /// @dev Arc testnet deployment: 0x2880aB155794e7179c9eE2e38200202908C17B43
 interface IPyth {
     function getUpdateFee(bytes[] calldata updateData) external view returns (uint256 feeAmount);

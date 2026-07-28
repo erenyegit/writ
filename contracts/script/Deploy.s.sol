@@ -3,10 +3,10 @@ pragma solidity ^0.8.26;
 
 import {Script, console2} from "forge-std/Script.sol";
 
-import {ArcanumOptions} from "../src/ArcanumOptions.sol";
+import {WritOptions} from "../src/WritOptions.sol";
 import {PythAdapter} from "../src/adapters/PythAdapter.sol";
 
-/// @notice Deploys PythAdapter + ArcanumOptions to Arc testnet.
+/// @notice Deploys PythAdapter + WritOptions to Arc testnet.
 ///
 /// Env:
 ///   DEPLOYER_PRIVATE_KEY  deployer key (fund with testnet USDC via faucet.circle.com)
@@ -27,10 +27,10 @@ contract Deploy is Script {
 
         vm.startBroadcast(deployerKey);
         PythAdapter adapter = new PythAdapter(pythAddr, feedId);
-        ArcanumOptions core = new ArcanumOptions(usdcAddr, address(adapter), quoteSigner);
+        WritOptions core = new WritOptions(usdcAddr, address(adapter), quoteSigner);
         vm.stopBroadcast();
 
         console2.log("PythAdapter:   ", address(adapter));
-        console2.log("ArcanumOptions:", address(core));
+        console2.log("WritOptions:", address(core));
     }
 }

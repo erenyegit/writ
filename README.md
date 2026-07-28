@@ -1,4 +1,4 @@
-# Arcanum
+# Writ
 
 **Cash-settled BTC options with instant USDC premiums, built for [Arc](https://docs.arc.io).**
 
@@ -32,7 +32,7 @@ signed trade.
 ## Repository layout
 
 ```
-contracts/   Foundry — ArcanumOptions core, PythAdapter, tests (36 passing incl. fuzz)
+contracts/   Foundry — WritOptions core, PythAdapter, tests (36 passing incl. fuzz)
 pricing/     TypeScript desk: Black-Scholes quoting + EIP-712 signing (Hono service)
 web/         Next.js app: trade + positions, wagmi/viem against Arc testnet
 ```
@@ -54,7 +54,7 @@ web/         Next.js app: trade + positions, wagmi/viem against Arc testnet
      │        collateral − payout back ◄─────────────────────────│ expiry price
 ```
 
-- `ArcanumOptions.sol` — positions, desk accounting, EIP-712 quote verification,
+- `WritOptions.sol` — positions, desk accounting, EIP-712 quote verification,
   settlement. Solvency invariant: `USDC balance == deskBalance + totalOpenCollateral`
   (fuzz-tested).
 - `PythAdapter.sol` — `IOracleAdapter` implementation over Pyth's
@@ -110,8 +110,8 @@ Then:
 
 | Contract | Address |
 | --- | --- |
-| ArcanumOptions | `0x7cf9c13265ce1c3f953f868a4ad30728a616892b` |
-| PythAdapter | `0x090c3b72dfdd259f8c63b75421a259132c947c1d` |
+| WritOptions | `0x24f93599051a71475f2b3cb2ac4e800c933b7024` |
+| PythAdapter | `0xaF9358670a3FC47d092F01C1d2bcf68a638989b5` |
 
 ## Design notes
 

@@ -27,7 +27,7 @@ export function Header() {
       <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-4">
         <div className="flex items-center gap-10">
           <Link href="/" className="font-display text-[15px] font-bold tracking-tight text-white">
-            arcanum<span className="text-amber">_</span>
+            writ<span className="text-amber">_</span>
           </Link>
           <nav className="hidden items-center gap-6 sm:flex">
             {nav.map((n) => (

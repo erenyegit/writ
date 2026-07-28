@@ -85,7 +85,7 @@ function BookRows({ ids, onChange }: { ids: readonly bigint[]; onChange: () => v
 
   const load = useCallback(() => {
     if (!client) {
-      console.error("[arcanum] no public client for reads");
+      console.error("[writ] no public client for reads");
       return;
     }
     client
@@ -105,7 +105,7 @@ function BookRows({ ids, onChange }: { ids: readonly bigint[]; onChange: () => v
           res.map((r) => (r.status === "success" ? (r.result as OnchainPosition) : undefined)),
         );
       })
-      .catch((e) => console.error("[arcanum] book multicall failed", e));
+      .catch((e) => console.error("[writ] book multicall failed", e));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, idsKey]);
 

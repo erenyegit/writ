@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
-/// @notice Pluggable settlement price source for ArcanumOptions.
+/// @notice Pluggable settlement price source for WritOptions.
 /// @dev Adapters wrap a concrete oracle (Pyth today; Stork or the native Arc
 /// privacy stack later) behind a single call. The core contract stays
 /// oracle-agnostic so the backend can be swapped without redeploying positions.

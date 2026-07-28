@@ -19,7 +19,7 @@ const mono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Arcanum — Earn yield upfront, in USDC, on Arc",
+  title: "Writ — Earn yield upfront, in USDC, on Arc",
   description:
     "Sell cash-settled BTC options and receive the premium instantly in USDC. Fully collateralized, oracle-settled, built on Arc.",
 };
@@ -33,7 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main className="mx-auto w-full max-w-6xl px-4 pb-24">{children}</main>
           <footer className="border-t border-hairline py-5">
             <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4">
-              <span className="micro">arcanum · options desk on arc</span>
+              <span className="micro">writ · options desk on arc</span>
               <span className="micro">testnet · unaudited mvp · not investment advice</span>
             </div>
           </footer>

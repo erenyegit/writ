@@ -1,9 +1,9 @@
 {
-  "name": "arcanum",
+  "name": "writ",
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "pricing:dev": "pnpm --filter @arcanum/pricing dev",
-    "web:dev": "pnpm --filter @arcanum/web dev"
+    "pricing:dev": "pnpm --filter @writ/pricing dev",
+    "web:dev": "pnpm --filter @writ/web dev"
   }
 }

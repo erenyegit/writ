@@ -9,15 +9,15 @@ const YEAR_SEC = 365 * 24 * 3600;
 const account = privateKeyToAccount(config.quoterPrivateKey);
 export const quoterAddress = account.address;
 
-/** EIP-712 domain — must match ArcanumOptions' EIP712("ArcanumOptions", "1"). */
+/** EIP-712 domain — must match WritOptions' EIP712("WritOptions", "1"). */
 const domain = {
-  name: "ArcanumOptions",
+  name: "WritOptions",
   version: "1",
   chainId: config.chainId,
   verifyingContract: config.coreAddress,
 } as const;
 
-/** Must match QUOTE_TYPEHASH in ArcanumOptions.sol field-for-field. */
+/** Must match QUOTE_TYPEHASH in WritOptions.sol field-for-field. */
 const types = {
   Quote: [
     { name: "writer", type: "address" },

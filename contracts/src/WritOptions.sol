@@ -12,7 +12,7 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {IOracleAdapter} from "./interfaces/IOracleAdapter.sol";
 import {OptionMath} from "./libraries/OptionMath.sol";
 
-/// @title ArcanumOptions
+/// @title WritOptions
 /// @notice Cash-settled, fully collateralized options desk on Arc.
 ///
 /// Writers sell European options to the protocol desk and receive the premium
@@ -32,7 +32,7 @@ import {OptionMath} from "./libraries/OptionMath.sol";
 ///    writer collateral beyond the signed trade).
 ///  - The owner can settle with a manual price only after `fallbackDelay` past
 ///    expiry, as an oracle-outage escape hatch.
-contract ArcanumOptions is EIP712, Ownable, Pausable, ReentrancyGuard {
+contract WritOptions is EIP712, Ownable, Pausable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     // ---------------------------------------------------------------- types
@@ -150,7 +150,7 @@ contract ArcanumOptions is EIP712, Ownable, Pausable, ReentrancyGuard {
     // ---------------------------------------------------------------- setup
 
     constructor(address usdc_, address oracle_, address quoteSigner_)
-        EIP712("ArcanumOptions", "1")
+        EIP712("WritOptions", "1")
         Ownable(msg.sender)
     {
         if (usdc_ == address(0) || oracle_ == address(0) || quoteSigner_ == address(0)) {

@@ -63,5 +63,5 @@ app.get("/quote", async (c) => {
 });
 
 serve({ fetch: app.fetch, port: config.port }, (info) => {
-  console.log(`[pricing] Arcanum desk quoting on :${info.port} (signer ${quoterAddress})`);
+  console.log(`[pricing] Writ desk quoting on :${info.port} (signer ${quoterAddress})`);
 });
