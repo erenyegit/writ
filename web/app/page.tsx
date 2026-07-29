@@ -136,7 +136,7 @@ export default function EarnPage() {
         <div className="thead hidden grid-cols-[1.2fr_2.2fr_1.2fr_1fr_auto] sm:grid">
           <span>strategy</span>
           <span>outcome</span>
-          <span>collateral</span>
+          <span>max collateral</span>
           <span>premium</span>
           <span />
         </div>
@@ -144,15 +144,15 @@ export default function EarnPage() {
         {[
           {
             name: "cash-secured put",
-            desc: "profit if btc expires at or above your strike.",
-            sub: "below it, the difference settles in usdc from your collateral.",
+            desc: "keep the full premium if btc expires at or above your strike.",
+            sub: "below it, settlement is deducted from your usdc collateral.",
             coll: "strike × size",
             side: "put",
           },
           {
             name: "capped call",
-            desc: "profit if btc expires at or below your strike.",
-            sub: "above it, losses grow until your cap — and stop there.",
+            desc: "keep the full premium if btc expires at or below your strike.",
+            sub: "above it, settlement is deducted until your cap — and stops there.",
             coll: "(cap − strike) × size",
             side: "call",
           },
@@ -160,12 +160,15 @@ export default function EarnPage() {
           <div key={p.side} className="trow grid-cols-1 sm:grid-cols-[1.2fr_2.2fr_1.2fr_1fr_auto]">
             <span className="font-semibold text-white">{p.name}</span>
             <span>
-              <span className="text-steel-300">{p.desc}</span>
-              <br />
-              <span className="text-[11px] text-steel-500">{p.sub}</span>
+              <span className="font-medium text-white">{p.desc}</span>{" "}
+              <span className="text-[12px] text-steel-400">{p.sub}</span>
             </span>
-            <span className="num text-steel-300">{p.coll}</span>
-            <span className="num tick">instant, upfront</span>
+            <span>
+              <span className="num rounded border border-hairline bg-ink-800 px-1.5 py-0.5 text-[12px] text-steel-300">
+                {p.coll}
+              </span>
+            </span>
+            <span className="num tick">paid upfront in usdc</span>
             <Link href={`/trade?side=${p.side}`} className="btn-ghost">
               sell {p.side}s
             </Link>
