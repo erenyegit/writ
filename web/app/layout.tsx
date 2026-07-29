@@ -19,9 +19,9 @@ const mono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Writ — Earn yield upfront, in USDC, on Arc",
+  title: "Writ — Earn upfront premium, in USDC, on Arc",
   description:
-    "Sell cash-settled BTC options and receive the premium instantly in USDC. Fully collateralized, oracle-settled, built on Arc.",
+    "Sell cash-settled BTC options and receive the premium instantly in USDC. Fully collateralized, loss capped at posted collateral, oracle-settled, built on Arc.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

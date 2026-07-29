@@ -85,6 +85,14 @@ body {
 
 /* ---------------------------------------------------------------- misc */
 
+summary {
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
 .dot {
   @apply inline-block h-1.5 w-1.5 rounded-full;
 }

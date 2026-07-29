@@ -189,6 +189,13 @@ export default function TradePage() {
         ? strike - premiumUsd / qtyNum
         : strike + premiumUsd / qtyNum
       : null;
+  const premiumBig = quote ? BigInt(quote.quote.premium) : 0n;
+  const maxNetLoss = quote ? collateral - premiumBig : 0n;
+  const [confirming, setConfirming] = useState(false);
+  useEffect(() => {
+    setConfirming(false);
+  }, [quote?.quote.nonce, side, strike, cap, expiry]);
+
   const insufficient = usdcBalance !== undefined && quote !== null && usdcBalance < collateral;
   const maxSize =
     usdcBalance !== undefined && strike
@@ -237,10 +244,10 @@ export default function TradePage() {
                 capped call
               </button>
             </div>
-            <p className="mt-3 text-steel-500">
+            <p className="mt-3 text-steel-400">
               {side === "put"
-                ? "you agree to buy at the strike if btc closes below it. collateral: strike × size."
-                : "you sell the upside between strike and cap. collateral: (cap − strike) × size."}
+                ? "if btc closes below your strike, the difference is paid from your usdc collateral — no btc changes hands. collateral: strike × size."
+                : "you sell the upside between strike and cap — settled in usdc, losses stop at the cap. collateral: (cap − strike) × size."}
             </p>
           </div>
 
@@ -289,6 +296,9 @@ export default function TradePage() {
                       </option>
                     ))}
                 </select>
+                <p className="mt-2 text-[11px] text-steel-400">
+                  the cap is the price where your loss stops growing.
+                </p>
               </div>
             )}
             <div>
@@ -325,9 +335,9 @@ export default function TradePage() {
               {strike && qtyNum > 0 && (
                 <p className="num mt-2 text-[11px] text-steel-500">
                   {side === "put"
-                    ? `you promise to buy ${qtyNum} btc @ ${fmtUsd(strike, 0)} → locks ${fmtUsd(qtyNum * strike)}`
+                    ? `you promise to buy ${qtyNum} btc @ ${fmtUsd(strike, 0)} → locks ${fmtUsd(qtyNum * strike)} · settled in usdc`
                     : cap && cap > strike
-                      ? `you sell upside on ${qtyNum} btc (${fmtUsd(strike, 0)}→${fmtUsd(cap, 0)}) → locks ${fmtUsd(qtyNum * (cap - strike))}`
+                      ? `you sell upside on ${qtyNum} btc (${fmtUsd(strike, 0)}→${fmtUsd(cap, 0)}) → locks ${fmtUsd(qtyNum * (cap - strike))} · settled in usdc`
                       : ""}
                 </p>
               )}
@@ -374,9 +384,23 @@ export default function TradePage() {
                 </div>
 
                 <div className="panel-inset divide-y divide-[rgba(148,163,184,0.1)] text-[12px]">
-                  <Row k="collateral to lock" v={fmtUsdc(collateral)} />
-                  <Row k="fair value · bs" v={fmtUsd(quote.meta.fairValueUsd)} />
+                  <Row k="max profit" v={fmtUsdc(premiumBig)} tone="good" />
+                  <Row k="max net loss" v={fmtUsdc(maxNetLoss)} tone="bad" />
                   {breakeven !== null && <Row k="breakeven at expiry" v={fmtUsd(breakeven, 0)} />}
+                  {side === "call" && cap !== null && (
+                    <Row k="max loss reached at" v={fmtUsd(cap, 0)} />
+                  )}
+                </div>
+
+                <p className="text-[11px] leading-relaxed text-steel-400">
+                  {side === "put"
+                    ? `keep the full premium if btc expires at or above ${strike ? fmtUsd(strike, 0) : "your strike"}. below it, the difference is paid from your collateral — in usdc.`
+                    : `keep the full premium if btc expires at or below ${strike ? fmtUsd(strike, 0) : "your strike"}. above it, losses grow until the cap and stop there.`}
+                </p>
+
+                <div className="panel-inset divide-y divide-[rgba(148,163,184,0.1)] text-[12px]">
+                  <Row k="collateral to lock" v={fmtUsdc(collateral)} />
+                  <Row k="black-scholes estimate" v={fmtUsd(quote.meta.fairValueUsd)} />
                   <Row k="quote expires" v={fmtTs(Number(quote.quote.quoteDeadline))} />
                   {usdcBalance !== undefined && <Row k="your usdc" v={fmtUsdc(usdcBalance)} />}
                 </div>
@@ -400,14 +424,34 @@ export default function TradePage() {
                   >
                     {approving ? "approving…" : "approve usdc"}
                   </button>
-                ) : (
+                ) : !confirming ? (
                   <button
                     className="btn-primary btn-lg w-full"
-                    disabled={selling || !isConfigured()}
-                    onClick={onSell}
+                    disabled={!isConfigured()}
+                    onClick={() => setConfirming(true)}
                   >
-                    {selling ? "selling…" : `sell ${side} · collect premium`}
+                    {`sell ${side} · collect premium`}
                   </button>
+                ) : (
+                  <div className="panel-inset border-arc-500/30 text-[12px]">
+                    <div className="micro border-b border-hairline px-3 py-2">review & sign</div>
+                    <Row k="receive now" v={fmtUsdc(premiumBig)} tone="good" />
+                    <Row k="lock as collateral" v={fmtUsdc(collateral)} />
+                    <Row k="max net loss" v={fmtUsdc(maxNetLoss)} tone="bad" />
+                    <Row k="expiry" v={fmtTs(Number(quote.quote.expiry))} />
+                    <div className="flex gap-2 p-3 pt-2">
+                      <button
+                        className="btn-primary flex-1"
+                        disabled={selling}
+                        onClick={onSell}
+                      >
+                        {selling ? "signing…" : "confirm & sign"}
+                      </button>
+                      <button className="btn-ghost" onClick={() => setConfirming(false)}>
+                        back
+                      </button>
+                    </div>
+                  </div>
                 )}
 
                 {sellError && (
@@ -461,11 +505,17 @@ function nearestStrike(m: Market): number {
   );
 }
 
-function Row({ k, v }: { k: string; v: string }) {
+function Row({ k, v, tone }: { k: string; v: string; tone?: "good" | "bad" }) {
   return (
     <div className="flex items-center justify-between px-3 py-2">
       <span className="text-steel-500">{k}</span>
-      <span className="num text-steel-300">{v}</span>
+      <span
+        className={`num ${
+          tone === "good" ? "text-yield" : tone === "bad" ? "text-danger" : "text-steel-300"
+        }`}
+      >
+        {v}
+      </span>
     </div>
   );
 }
