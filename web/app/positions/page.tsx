@@ -209,7 +209,7 @@ function PositionRow({
         >
           {pos.isPut ? "put" : "call"}
         </span>
-        <span className="num text-white">
+        <span className="num text-char">
           {fmtPrice8(pos.strike)}
           {!pos.isPut && <span className="text-steel-500"> → {fmtPrice8(pos.cap)}</span>}
         </span>

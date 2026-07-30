@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, Space_Grotesk } from "next/font/google";
+import { IBM_Plex_Mono, Inter, Space_Grotesk } from "next/font/google";
 
 import { Header } from "@/components/Header";
 
@@ -18,6 +18,11 @@ const mono = IBM_Plex_Mono({
   variable: "--font-mono",
 });
 
+const sans = Inter({
+  subsets: ["latin"],
+  variable: "--font-sans",
+});
+
 export const metadata: Metadata = {
   title: "Writ — Earn upfront premium, in USDC, on Arc",
   description:
@@ -26,7 +31,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${mono.variable}`}>
+    <html lang="en" className={`${display.variable} ${mono.variable} ${sans.variable}`}>
       <body>
         <Providers>
           <Header />

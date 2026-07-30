@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useReadContracts } from "wagmi";
 
+import { HeroPreview } from "@/components/HeroPreview";
 import { coreAbi } from "@/lib/abi";
 import { CORE_ADDRESS, isConfigured } from "@/lib/addresses";
 import { getMarket, type Market } from "@/lib/api";
-import { fmtUsd, fmtUsdc } from "@/lib/format";
+import { fmtUsdc } from "@/lib/format";
 
 const faq: [string, string][] = [
   [
@@ -63,56 +64,43 @@ export default function EarnPage() {
   return (
     <div className="space-y-10 pt-10">
       {/* ------------------------------------------------------------ hero */}
-      <section className="panel relative overflow-hidden">
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            backgroundImage:
-              "radial-gradient(ellipse 60% 80% at 85% 20%, rgba(61,111,232,0.18), transparent), repeating-linear-gradient(90deg, rgba(148,163,184,0.04) 0 1px, transparent 1px 80px)",
-          }}
-        />
-        <div className="relative flex flex-col justify-between gap-8 p-8 sm:p-10 lg:flex-row lg:items-end">
-          <div className="max-w-xl space-y-5">
+      <section className="panel overflow-hidden shadow-lift">
+        <div className="grid lg:grid-cols-[44%_56%]">
+          <div className="space-y-6 p-8 sm:p-10">
             <div className="micro-amber">{"{ options desk · arc l1 }"}</div>
-            <h1 className="display text-4xl leading-[1.05] sm:text-5xl">
-              EARN UPFRONT
+            <h1 className="display text-[40px] leading-[1.04] sm:text-[52px]">
+              Earn upfront <span className="text-arc-500">premium</span>.
               <br />
-              PREMIUM<span className="text-arc-400">.</span> IN USDC
-              <span className="text-arc-400">.</span>
+              In USDC.
             </h1>
-            <p className="max-w-md text-steel-400">
-              Pick a strike and expiry. Lock USDC collateral, sell a fully collateralized BTC
-              option, and the premium lands in your wallet instantly.
+            <p className="max-w-md text-[15px] leading-relaxed text-steel-400">
+              Pick a strike and expiry. Lock USDC collateral and receive your premium
+              immediately.
             </p>
-            <p className="max-w-md text-[12px] text-steel-500">
-              Your final result depends on the BTC price at expiry — maximum loss is always
-              capped at the collateral you post.
+            <p className="max-w-md text-[13px] font-medium text-steel-300">
+              Your maximum loss is fixed before you trade.
             </p>
-            <div className="flex gap-3 pt-1">
+            <div className="flex items-center gap-3 pt-1">
               <Link href="/trade" className="btn-primary btn-lg">
                 sell options
               </Link>
-              <Link href="/positions" className="btn-ghost btn-lg">
+              <Link
+                href="/positions"
+                className="btn border border-hairline bg-transparent text-steel-400 hover:border-midline hover:text-char"
+              >
                 positions
               </Link>
             </div>
           </div>
 
-          <div className="shrink-0 space-y-1 text-right">
-            <div className="micro">btc / usd · pyth</div>
-            <div className="num display text-4xl">
-              {market ? fmtUsd(market.spotUsd, 0) : "—"}
-            </div>
-            <div className="micro">
-              iv {market ? `${(market.ivAnnualized * 100).toFixed(0)}%` : "—"} · finality
-              &lt;1s · gas in usdc
-            </div>
+          <div className="bg-ink-850/60 p-6 sm:p-8">
+            <HeroPreview spot={market?.spotUsd ?? null} />
           </div>
         </div>
       </section>
 
       {/* ------------------------------------------------------------ stats */}
-      <section className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-hairline bg-ink-700/30 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-hairline bg-ink-700/70 shadow-soft lg:grid-cols-4">
         {[
           ["testnet desk liquidity", deskBalance !== undefined ? fmtUsdc(deskBalance) : "—"],
           ["testnet open collateral", openCollateral !== undefined ? fmtUsdc(openCollateral) : "—"],
@@ -121,14 +109,14 @@ export default function EarnPage() {
         ].map(([k, v]) => (
           <div key={k} className="bg-ink-900 px-5 py-4">
             <div className="micro mb-1.5">{k}</div>
-            <div className="num text-[15px] text-white">{v}</div>
+            <div className="num text-[15.5px] font-semibold text-char">{v}</div>
           </div>
         ))}
       </section>
 
       {/* ------------------------------------------------------------ products */}
       <section className="panel overflow-hidden">
-        <div className="flex items-center justify-between border-b border-hairline px-4 py-3">
+        <div className="flex items-center justify-between border-b border-hairline bg-ink-850 px-4 py-3">
           <span className="micro-amber">{"~/products"}</span>
           <span className="micro">cash-settled · european · usdc collateral</span>
         </div>
@@ -158,9 +146,9 @@ export default function EarnPage() {
           },
         ].map((p) => (
           <div key={p.side} className="trow grid-cols-1 sm:grid-cols-[1.2fr_2.2fr_1.2fr_1fr_auto]">
-            <span className="font-semibold text-white">{p.name}</span>
+            <span className="font-semibold text-char">{p.name}</span>
             <span>
-              <span className="font-medium text-white">{p.desc}</span>{" "}
+              <span className="font-medium text-char">{p.desc}</span>{" "}
               <span className="text-[12px] text-steel-400">{p.sub}</span>
             </span>
             <span>
@@ -211,7 +199,7 @@ export default function EarnPage() {
               <div key={k} className="flex gap-4 border-b border-hairline pb-4 last:border-0 last:pb-0">
                 <span className="dot mt-1.5 shrink-0 bg-arc-500" />
                 <div>
-                  <div className="font-semibold text-white">
+                  <div className="font-semibold text-char">
                     {k}
                     {tag && (
                       <span className="ml-2 rounded border border-amber/40 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider text-amber">
@@ -229,13 +217,13 @@ export default function EarnPage() {
 
       {/* ------------------------------------------------------------ faq */}
       <section className="panel overflow-hidden">
-        <div className="border-b border-hairline px-4 py-3">
+        <div className="border-b border-hairline bg-ink-850 px-4 py-3">
           <span className="micro-amber">{"~/faq"}</span>
         </div>
-        <div className="divide-y divide-[rgba(148,163,184,0.1)]">
+        <div className="divide-y divide-[rgba(20,23,30,0.12)]">
           {faq.map(([q, a]) => (
             <details key={q} className="group px-5 py-4">
-              <summary className="flex cursor-pointer items-center justify-between gap-4 text-[13px] text-steel-300 transition hover:text-white">
+              <summary className="flex cursor-pointer items-center justify-between gap-4 text-[13px] text-steel-300 transition hover:text-char">
                 {q}
                 <span className="num text-steel-500 transition group-open:rotate-45">+</span>
               </summary>

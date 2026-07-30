@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { erc20Abi, maxUint256 } from "viem";
 import {
   useAccount,
@@ -32,10 +32,21 @@ export default function TradePage() {
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [quoting, setQuoting] = useState(false);
 
-  // ?side=call deep-link from the earn page
+  // Deep-link params from the hero preview: ?side, ?strike, ?cap, ?days
+  const urlParams = useRef<{ cap?: number; days?: number }>({});
   useEffect(() => {
-    const s = new URLSearchParams(window.location.search).get("side");
+    const q = new URLSearchParams(window.location.search);
+    const s = q.get("side");
     if (s === "call" || s === "put") setSide(s);
+    const st = Number(q.get("strike"));
+    if (Number.isFinite(st) && st > 0) setStrike(st);
+    const cp = Number(q.get("cap"));
+    if (Number.isFinite(cp) && cp > 0) {
+      setCap(cp);
+      urlParams.current.cap = cp;
+    }
+    const dy = Number(q.get("days"));
+    if (Number.isFinite(dy) && dy > 0) urlParams.current.days = dy;
   }, []);
 
   // ------------------------------------------------------------ market data
@@ -49,7 +60,17 @@ export default function TradePage() {
           setMarket(m);
           setMarketError(null);
           setStrike((s) => s ?? nearestStrike(m));
-          setExpiry((e) => e ?? m.expiries[1] ?? m.expiries[0] ?? null);
+          setExpiry((e) => {
+            if (e) return e;
+            const dy = urlParams.current.days;
+            if (dy && m.expiries.length) {
+              const target = Math.floor(Date.now() / 1000) + dy * 86400;
+              return m.expiries.reduce((a, b) =>
+                Math.abs(b - target) < Math.abs(a - target) ? b : a,
+              );
+            }
+            return m.expiries[1] ?? m.expiries[0] ?? null;
+          });
         })
         .catch((e) => alive && setMarketError(e.message));
     load();
@@ -62,6 +83,10 @@ export default function TradePage() {
 
   useEffect(() => {
     if (side !== "call" || !market || !strike) return;
+    if (urlParams.current.cap) {
+      urlParams.current.cap = undefined; // deep-linked cap wins once
+      return;
+    }
     const above = market.strikes.filter((s) => s > strike);
     setCap(above[1] ?? above[0] ?? null);
   }, [side, strike, market]);
@@ -254,7 +279,7 @@ export default function TradePage() {
           <div className="p-5">
             <span className="label">strike</span>
             <div className="overflow-hidden rounded-md border border-hairline">
-              <div className="grid grid-cols-3 border-b border-hairline bg-ink-850 sm:grid-cols-5">
+              <div className="grid grid-cols-3 border-b border-hairline bg-ink-900 sm:grid-cols-5">
                 {market?.strikes.slice(0, 10).map((s) => {
                   const isAtm = spot && nearestStrike(market!) === s;
                   const active = strike === s;
@@ -264,7 +289,7 @@ export default function TradePage() {
                       onClick={() => setStrike(s)}
                       className={`num border-b border-r border-hairline px-2 py-2.5 text-[12px] transition last:border-r-0 ${
                         active
-                          ? "bg-arc-500/15 text-white shadow-[inset_0_0_0_1px_rgba(61,111,232,0.6)]"
+                          ? "bg-arc-500/15 text-char shadow-[inset_0_0_0_1px_rgba(46,95,224,0.6)]"
                           : "text-steel-400 hover:bg-ink-800 hover:text-steel-300"
                       }`}
                     >
@@ -317,7 +342,7 @@ export default function TradePage() {
                     key={p}
                     onClick={() => setQty(p)}
                     className={`rounded border border-hairline px-2 py-1 text-[11px] transition ${
-                      qty === p ? "border-arc-500/60 text-white" : "text-steel-500 hover:text-steel-300"
+                      qty === p ? "border-arc-500/60 text-char" : "text-steel-500 hover:text-steel-300"
                     }`}
                   >
                     {p}
@@ -326,7 +351,7 @@ export default function TradePage() {
                 {maxSize !== null && maxSize > 0 && (
                   <button
                     onClick={() => setQty(String(maxSize))}
-                    className="rounded border border-arc-500/40 px-2 py-1 text-[11px] text-arc-300 transition hover:border-arc-500 hover:text-white"
+                    className="rounded border border-arc-500/40 px-2 py-1 text-[11px] text-arc-300 transition hover:border-arc-500 hover:text-char"
                   >
                     max · {maxSize}
                   </button>
@@ -361,7 +386,7 @@ export default function TradePage() {
 
         {/* ---------------------------------------------------- ticket */}
         <div className="panel h-fit lg:sticky lg:top-20">
-          <div className="flex items-center justify-between border-b border-hairline px-5 py-3">
+          <div className="flex items-center justify-between border-b border-hairline bg-ink-850 px-5 py-3">
             <span className="micro-amber">{"~/ticket"}</span>
             <span className="micro">{quoting ? "quoting…" : "desk quote"}</span>
           </div>
@@ -383,7 +408,7 @@ export default function TradePage() {
                   <div className="ttl-bar mt-3" key={quote.quote.nonce} />
                 </div>
 
-                <div className="panel-inset divide-y divide-[rgba(148,163,184,0.1)] text-[12px]">
+                <div className="panel-inset divide-y divide-[rgba(20,23,30,0.12)] text-[12px]">
                   <Row k="max profit" v={fmtUsdc(premiumBig)} tone="good" />
                   <Row k="max net loss" v={fmtUsdc(maxNetLoss)} tone="bad" />
                   {breakeven !== null && <Row k="breakeven at expiry" v={fmtUsd(breakeven, 0)} />}
@@ -398,7 +423,7 @@ export default function TradePage() {
                     : `keep the full premium if btc expires at or below ${strike ? fmtUsd(strike, 0) : "your strike"}. above it, losses grow until the cap and stop there.`}
                 </p>
 
-                <div className="panel-inset divide-y divide-[rgba(148,163,184,0.1)] text-[12px]">
+                <div className="panel-inset divide-y divide-[rgba(20,23,30,0.12)] text-[12px]">
                   <Row k="collateral to lock" v={fmtUsdc(collateral)} />
                   <Row k="black-scholes estimate" v={fmtUsd(quote.meta.fairValueUsd)} />
                   <Row k="quote expires" v={fmtTs(Number(quote.quote.quoteDeadline))} />

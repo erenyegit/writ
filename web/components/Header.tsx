@@ -23,21 +23,21 @@ export function Header() {
   const wrongChain = isConnected && chainId !== arcTestnet.id;
 
   return (
-    <header className="sticky top-0 z-20 border-b border-hairline bg-ink-950/85 backdrop-blur">
+    <header className="sticky top-0 z-20 border-b border-inkline bg-ink-900/95 backdrop-blur">
       <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-4">
         <div className="flex items-center gap-10">
-          <Link href="/" className="font-display text-[22px] font-bold tracking-tight text-white">
+          <Link href="/" className="font-display text-[22px] font-bold tracking-tight text-char">
             writ<span className="text-amber">_</span>
           </Link>
-          <nav className="hidden items-center gap-6 sm:flex">
+          <nav className="hidden items-center gap-1.5 sm:flex">
             {nav.map((n) => (
               <Link
                 key={n.href}
                 href={n.href}
-                className={`font-mono text-[12px] tracking-wider transition ${
+                className={`rounded-full px-3.5 py-1.5 font-mono text-[12px] tracking-wider transition ${
                   pathname === n.href
-                    ? "text-white underline decoration-arc-500 decoration-2 underline-offset-8"
-                    : "text-steel-400 hover:text-steel-300"
+                    ? "bg-ink-800 font-semibold text-char"
+                    : "text-steel-400 hover:bg-ink-850 hover:text-char"
                 }`}
               >
                 {n.label}
