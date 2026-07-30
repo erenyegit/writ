@@ -66,7 +66,6 @@ export function HeroPreview({ spot }: { spot: number | null }) {
     tab === "put"
       ? (putStrike ?? 0) * SIZE_BTC
       : ((cap ?? 0) - (callStrike ?? 0)) * SIZE_BTC;
-  const maxLoss = premium !== null ? collateral - premium : null;
 
   const ready = spot !== null && putStrike !== null && callStrike !== null && cap !== null;
 
@@ -192,26 +191,19 @@ export function HeroPreview({ spot }: { spot: number | null }) {
       {/* ------------------------------------------------ metrics */}
       <div
         aria-live="polite"
-        className="mt-5 grid grid-cols-3 divide-x divide-[rgba(23,31,56,0.08)] border-t border-hairline pt-4"
+        className="mt-5 grid grid-cols-2 divide-x divide-[rgba(23,31,56,0.08)] border-t border-hairline pt-4"
       >
-        <div className="pr-3">
+        <div className="pr-4">
           <div className="micro mb-1">premium now</div>
           <div className="num text-[16px] font-semibold text-yield">
             {premium !== null ? `+${premium.toFixed(2)}` : "—"}
             <span className="ml-1 text-[10px] font-medium text-steel-500">usdc</span>
           </div>
         </div>
-        <div className="px-3">
+        <div className="pl-4">
           <div className="micro mb-1">collateral locked</div>
-          <div className="num text-[15px] font-semibold text-char">
+          <div className="num text-[16px] font-semibold text-char">
             {ready ? collateral.toFixed(2) : "—"}
-            <span className="ml-1 text-[10px] font-medium text-steel-500">usdc</span>
-          </div>
-        </div>
-        <div className="pl-3">
-          <div className="micro mb-1">max net loss</div>
-          <div className="num text-[15px] font-semibold text-[#9C5A4E]">
-            {maxLoss !== null ? maxLoss.toFixed(2) : "—"}
             <span className="ml-1 text-[10px] font-medium text-steel-500">usdc</span>
           </div>
         </div>

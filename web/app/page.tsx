@@ -165,54 +165,51 @@ export default function EarnPage() {
       </section>
 
       {/* ------------------------------------------------------------ mechanics */}
-      <section className="grid gap-6 lg:grid-cols-2">
-        <div className="panel p-6">
-          <div className="micro-amber mb-5">{"~/how-it-works"}</div>
-          <ol className="space-y-4">
-            {[
-              ["01", "request a quote — black-scholes priced against live pyth spot"],
-              ["02", "desk signs it. contract verifies the signature on-chain"],
-              ["03", "collateral locks, premium lands in your wallet. same block"],
-              ["04", "at expiry: pyth fixes the settlement price, the contract handles the rest"],
-            ].map(([n, s]) => (
-              <li key={n} className="flex gap-4 border-b border-hairline pb-4 last:border-0 last:pb-0">
-                <span className="num text-arc-400">{n}</span>
-                <span className="text-steel-300">{s}</span>
-              </li>
-            ))}
-          </ol>
+      <section className="panel overflow-hidden">
+        <div className="border-b border-hairline bg-ink-850 px-4 py-3">
+          <span className="micro-amber">{"~/how-it-works"}</span>
         </div>
-
-        <div className="panel p-6">
-          <div className="micro-amber mb-5">{"~/why-arc"}</div>
-          <div className="space-y-4">
-            {[
-              ["usdc is gas", "collateral, premiums, payouts and fees — one asset", ""],
-              ["deterministic finality", "trades are final on inclusion, under a second", ""],
-              ["oracle-true settlement", "when you claim can never change what you get", ""],
-              [
-                "confidential positions",
-                "position sizes go private as arc's privacy stack ships",
-                "planned",
-              ],
-            ].map(([k, v, tag]) => (
-              <div key={k} className="flex gap-4 border-b border-hairline pb-4 last:border-0 last:pb-0">
-                <span className="dot mt-1.5 shrink-0 bg-arc-500" />
-                <div>
-                  <div className="font-semibold text-char">
-                    {k}
-                    {tag && (
-                      <span className="ml-2 rounded border border-amber/40 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider text-amber">
-                        {tag}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-steel-400">{v}</div>
-                </div>
+        <ol className="grid sm:grid-cols-2">
+          {[
+            [
+              "01",
+              "request a quote",
+              "black-scholes priced against live pyth spot, valid for 60 seconds",
+            ],
+            [
+              "02",
+              "the desk signs it",
+              "the contract verifies that signature on-chain before anything moves",
+            ],
+            [
+              "03",
+              "collateral locks, premium lands",
+              "both in the same block — settlement in usdc, gas in usdc too",
+            ],
+            [
+              "04",
+              "expiry settles itself",
+              "pyth fixes the price at expiry; claiming later never changes the outcome",
+            ],
+          ].map(([n, title, body], i) => (
+            <li
+              key={n}
+              className={[
+                "flex gap-4 border-hairline p-6",
+                i < 3 ? "border-b" : "", // mobile: divide every row but the last
+                i === 2 ? "sm:border-b-0" : "", // desktop: bottom row has no rule
+                i < 2 ? "sm:border-b" : "", // desktop: rule under the first row
+                i % 2 === 0 ? "sm:border-r" : "", // desktop: rule between columns
+              ].join(" ")}
+            >
+              <span className="num text-[13px] font-semibold text-arc-400">{n}</span>
+              <div>
+                <div className="mb-1 font-semibold text-char">{title}</div>
+                <div className="text-[13px] leading-relaxed text-steel-400">{body}</div>
               </div>
-            ))}
-          </div>
-        </div>
+            </li>
+          ))}
+        </ol>
       </section>
 
       {/* ------------------------------------------------------------ faq */}
