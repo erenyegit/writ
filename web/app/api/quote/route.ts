@@ -7,7 +7,9 @@ export const dynamic = "force-dynamic";
 
 /**
  * Signed desk quote.
- * GET /api/quote?writer=0x..&isPut=true&strike=65000&qty=0.1&expiry=1770000000[&cap=75000]
+ * GET /api/quote?writer=0x..&isPut=true&strike=65000&qty=0.1&expiry=1770000000
+ *   &cap=75000     capped calls only
+ *   &covered=true  covered calls — cirBTC collateral, no cap
  */
 export async function GET(req: NextRequest) {
   try {
@@ -17,6 +19,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "invalid writer address" }, { status: 400 });
     }
     const isPut = sp.get("isPut") === "true";
+    const covered = sp.get("covered") === "true";
     const strikeUsd = Number(sp.get("strike"));
     const qtyBtc = Number(sp.get("qty"));
     const expiry = Number(sp.get("expiry"));
@@ -31,7 +34,7 @@ export async function GET(req: NextRequest) {
 
     const spot = await fetchSpot();
     const result = await buildSignedQuote(
-      { writer, isPut, strikeUsd, capUsd, qtyBtc, expiry },
+      { writer, isPut, covered, strikeUsd, capUsd, qtyBtc, expiry },
       spot,
     );
     return NextResponse.json(result);

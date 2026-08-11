@@ -4,6 +4,10 @@ export const CORE_ADDRESS = (process.env.NEXT_PUBLIC_CORE_ADDRESS ??
 /** Arc testnet: native USDC's ERC-20 interface (6 decimals). */
 export const USDC_ADDRESS = "0x3600000000000000000000000000000000000000" as const;
 
+/** Circle Wrapped Bitcoin on Arc testnet (8 decimals) — covered-call collateral. */
+export const CIRBTC_ADDRESS = (process.env.NEXT_PUBLIC_CIRBTC_ADDRESS ??
+  "0xf0C4a4CE82A5746AbAAd9425360Ab04fbBA432BF") as `0x${string}`;
+
 export const PYTH_ADDRESS = (process.env.NEXT_PUBLIC_PYTH_ADDRESS ??
   "0x2880aB155794e7179c9eE2e38200202908C17B43") as `0x${string}`;
 

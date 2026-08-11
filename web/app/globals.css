@@ -96,12 +96,14 @@ summary::-webkit-details-marker {
 }
 
 /* segmented control */
+/* Sizes itself to however many options it holds, so adding a strategy does
+   not push the last one onto a second row. */
 .seg {
-  @apply grid grid-cols-2 gap-1 overflow-hidden rounded-full border border-hairline bg-ink-850 p-1;
+  @apply grid auto-cols-fr grid-flow-col gap-1 overflow-hidden rounded-full border border-hairline bg-ink-850 p-1;
 }
 
 .seg > button {
-  @apply h-9 rounded-full font-mono text-[12px] font-semibold uppercase tracking-wider text-steel-400 transition;
+  @apply h-9 whitespace-nowrap rounded-full px-3 font-mono text-[11px] font-semibold uppercase tracking-wide text-steel-400 transition;
 }
 
 .seg > button[data-active="true"] {

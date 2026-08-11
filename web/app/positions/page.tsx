@@ -170,6 +170,9 @@ function PositionRow({
   const open = pos.state === 1;
   const settled = pos.state === 2;
   const refund = settled ? pos.collateral - pos.payout : 0n;
+  /** Covered calls post cirBTC (1e8); every other leg posts USDC (1e6). */
+  const fmtCollateral = (v: bigint) =>
+    pos.covered ? `${Number(v) / 1e8} cirBTC` : fmtUsdc(v);
 
   const onSettle = async () => {
     setSettling(true);
@@ -207,16 +210,18 @@ function PositionRow({
             pos.isPut ? "bg-danger/10 text-danger" : "bg-arc-500/15 text-arc-300"
           }`}
         >
-          {pos.isPut ? "put" : "call"}
+          {pos.isPut ? "put" : pos.covered ? "cov" : "call"}
         </span>
         <span className="num text-char">
           {fmtPrice8(pos.strike)}
-          {!pos.isPut && <span className="text-steel-500"> → {fmtPrice8(pos.cap)}</span>}
+          {!pos.isPut && !pos.covered && (
+            <span className="text-steel-500"> → {fmtPrice8(pos.cap)}</span>
+          )}
         </span>
         <span className="num text-steel-300">{fmtQty8(pos.qty)}</span>
         <span className="num text-steel-300">{fmtTs(pos.expiry)}</span>
         <span className="num tick">{fmtUsdc(pos.premium)}</span>
-        <span className="num text-steel-300">{fmtUsdc(pos.collateral)}</span>
+        <span className="num text-steel-300">{fmtCollateral(pos.collateral)}</span>
         <span>
           {settled ? (
             <span className="text-steel-500">
@@ -234,7 +239,7 @@ function PositionRow({
               {settling ? "settling…" : "settle"}
             </button>
           ) : settled ? (
-            <span className="num text-steel-400">+{fmtUsdc(refund)} back</span>
+            <span className="num text-steel-400">+{fmtCollateral(refund)} back</span>
           ) : (
             <span className="micro">#{id.toString()}</span>
           )}

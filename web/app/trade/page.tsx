@@ -10,11 +10,24 @@ import {
 } from "wagmi";
 
 import { coreAbi } from "@/lib/abi";
-import { CORE_ADDRESS, EXPLORER_URL, USDC_ADDRESS, isConfigured } from "@/lib/addresses";
+import {
+  CIRBTC_ADDRESS,
+  CORE_ADDRESS,
+  EXPLORER_URL,
+  USDC_ADDRESS,
+  isConfigured,
+} from "@/lib/addresses";
 import { getMarket, getQuote, type Market, type SignedQuote } from "@/lib/api";
 import { fmtTs, fmtUsd, fmtUsdc } from "@/lib/format";
 
-type Side = "put" | "call";
+type Side = "put" | "call" | "covered";
+
+/** A covered call posts cirBTC (8 decimals); the other two post USDC (6). */
+const COLLATERAL = {
+  put: { address: USDC_ADDRESS, symbol: "usdc", decimals: 6 },
+  call: { address: USDC_ADDRESS, symbol: "usdc", decimals: 6 },
+  covered: { address: CIRBTC_ADDRESS, symbol: "cirbtc", decimals: 8 },
+} as const;
 
 const QTY_PRESETS = ["0.0002", "0.001", "0.01", "0.1"];
 
@@ -37,7 +50,7 @@ export default function TradePage() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const s = q.get("side");
-    if (s === "call" || s === "put") setSide(s);
+    if (s === "call" || s === "put" || s === "covered") setSide(s);
     const st = Number(q.get("strike"));
     if (Number.isFinite(st) && st > 0) setStrike(st);
     const cp = Number(q.get("cap"));
@@ -99,7 +112,7 @@ export default function TradePage() {
     !!strike &&
     !!expiry &&
     qtyNum > 0 &&
-    (side === "put" || (!!cap && cap > (strike ?? 0)));
+    (side !== "call" || (!!cap && cap > (strike ?? 0)));
 
   const refreshQuote = useCallback(() => {
     if (!paramsReady || !address || !strike || !expiry) return;
@@ -107,6 +120,7 @@ export default function TradePage() {
     getQuote({
       writer: address,
       isPut: side === "put",
+      covered: side === "covered",
       strike,
       cap: side === "call" ? cap! : undefined,
       qty: qtyNum,
@@ -132,18 +146,22 @@ export default function TradePage() {
 
   // ------------------------------------------------------------ txs
 
-  const collateral = quote ? BigInt(quote.meta.collateralUsdc) : 0n;
+  const collateralToken = COLLATERAL[side];
+  const collateral = quote ? BigInt(quote.meta.collateral) : 0n;
+  /** Collateral is USDC on two legs and cirBTC on the third — format per leg. */
+  const fmtCollateral = (v: bigint) =>
+    side === "covered" ? `${Number(v) / 1e8} cirBTC` : fmtUsdc(v);
 
   const { data: allowance, refetch: refetchAllowance } = useReadContract({
     abi: erc20Abi,
-    address: USDC_ADDRESS,
+    address: collateralToken.address,
     functionName: "allowance",
     args: address ? [address, CORE_ADDRESS] : undefined,
     query: { enabled: !!address && isConfigured() },
   });
-  const { data: usdcBalance } = useReadContract({
+  const { data: collateralBalance } = useReadContract({
     abi: erc20Abi,
-    address: USDC_ADDRESS,
+    address: collateralToken.address,
     functionName: "balanceOf",
     args: address ? [address] : undefined,
     query: { enabled: !!address },
@@ -169,7 +187,7 @@ export default function TradePage() {
   const onApprove = () =>
     approve({
       abi: erc20Abi,
-      address: USDC_ADDRESS,
+      address: collateralToken.address,
       functionName: "approve",
       args: [CORE_ADDRESS, maxUint256],
     });
@@ -185,6 +203,7 @@ export default function TradePage() {
         {
           writer: q.writer,
           isPut: q.isPut,
+          covered: q.covered,
           strike: BigInt(q.strike),
           cap: BigInt(q.cap),
           qty: BigInt(q.qty),
@@ -221,14 +240,18 @@ export default function TradePage() {
     setConfirming(false);
   }, [quote?.quote.nonce, side, strike, cap, expiry]);
 
-  const insufficient = usdcBalance !== undefined && quote !== null && usdcBalance < collateral;
+  const insufficient =
+    collateralBalance !== undefined && quote !== null && collateralBalance < collateral;
   const maxSize =
-    usdcBalance !== undefined && strike
-      ? side === "put"
-        ? Math.floor((Number(usdcBalance) / 1e6 / strike) * 1e4) / 1e4
-        : cap && cap > strike
-          ? Math.floor((Number(usdcBalance) / 1e6 / (cap - strike)) * 1e4) / 1e4
-          : 0
+    collateralBalance !== undefined && strike
+      ? side === "covered"
+        ? // Collateral is the underlying itself, so the balance is the size.
+          Math.floor((Number(collateralBalance) / 1e8) * 1e4) / 1e4
+        : side === "put"
+          ? Math.floor((Number(collateralBalance) / 1e6 / strike) * 1e4) / 1e4
+          : cap && cap > strike
+            ? Math.floor((Number(collateralBalance) / 1e6 / (cap - strike)) * 1e4) / 1e4
+            : 0
       : null;
   const quoteExpired = quote !== null && nowSec > Number(quote.quote.quoteDeadline);
 
@@ -261,18 +284,23 @@ export default function TradePage() {
         <div className="panel divide-y divide-[rgba(148,163,184,0.14)]">
           <div className="p-5">
             <span className="label">strategy</span>
-            <div className="seg max-w-md">
+            <div className="seg max-w-2xl">
               <button data-active={side === "put"} onClick={() => setSide("put")}>
                 cash-secured put
               </button>
               <button data-active={side === "call"} onClick={() => setSide("call")}>
                 capped call
               </button>
+              <button data-active={side === "covered"} onClick={() => setSide("covered")}>
+                covered call
+              </button>
             </div>
             <p className="mt-3 text-steel-400">
               {side === "put"
                 ? "if btc closes below your strike, the difference is paid from your usdc collateral — no btc changes hands. collateral: strike × size."
-                : "you sell the upside between strike and cap — settled in usdc, losses stop at the cap. collateral: (cap − strike) × size."}
+                : side === "call"
+                  ? "you sell the upside between strike and cap — settled in usdc, losses stop at the cap. collateral: (cap − strike) × size."
+                  : "you post cirbtc and sell the upside above your strike, with no cap — the underlying covers its own upside. collateral: size, in cirbtc."}
             </p>
           </div>
 
@@ -361,9 +389,11 @@ export default function TradePage() {
                 <p className="num mt-2 text-[11px] text-steel-500">
                   {side === "put"
                     ? `you promise to buy ${qtyNum} btc @ ${fmtUsd(strike, 0)} → locks ${fmtUsd(qtyNum * strike)} · settled in usdc`
-                    : cap && cap > strike
-                      ? `you sell upside on ${qtyNum} btc (${fmtUsd(strike, 0)}→${fmtUsd(cap, 0)}) → locks ${fmtUsd(qtyNum * (cap - strike))} · settled in usdc`
-                      : ""}
+                    : side === "covered"
+                      ? `you sell upside on ${qtyNum} btc above ${fmtUsd(strike, 0)}, uncapped → locks ${qtyNum} cirbtc · settled in cirbtc`
+                      : cap && cap > strike
+                        ? `you sell upside on ${qtyNum} btc (${fmtUsd(strike, 0)}→${fmtUsd(cap, 0)}) → locks ${fmtUsd(qtyNum * (cap - strike))} · settled in usdc`
+                        : ""}
                 </p>
               )}
             </div>
@@ -420,20 +450,27 @@ export default function TradePage() {
                 <p className="text-[11px] leading-relaxed text-steel-400">
                   {side === "put"
                     ? `keep the full premium if btc expires at or above ${strike ? fmtUsd(strike, 0) : "your strike"}. below it, the difference is paid from your collateral — in usdc.`
-                    : `keep the full premium if btc expires at or below ${strike ? fmtUsd(strike, 0) : "your strike"}. above it, losses grow until the cap and stop there.`}
+                    : side === "call"
+                      ? `keep the full premium if btc expires at or below ${strike ? fmtUsd(strike, 0) : "your strike"}. above it, losses grow until the cap and stop there.`
+                      : `keep the full premium if btc expires at or below ${strike ? fmtUsd(strike, 0) : "your strike"}. above it, part of your cirbtc goes to the desk — never more than you posted, at any price.`}
                 </p>
 
                 <div className="panel-inset divide-y divide-[rgba(20,23,30,0.12)] text-[12px]">
-                  <Row k="collateral to lock" v={fmtUsdc(collateral)} />
+                  <Row k="collateral to lock" v={fmtCollateral(collateral)} />
                   <Row k="black-scholes estimate" v={fmtUsd(quote.meta.fairValueUsd)} />
                   <Row k="quote expires" v={fmtTs(Number(quote.quote.quoteDeadline))} />
-                  {usdcBalance !== undefined && <Row k="your usdc" v={fmtUsdc(usdcBalance)} />}
+                  {collateralBalance !== undefined && (
+                    <Row
+                      k={`your ${collateralToken.symbol}`}
+                      v={fmtCollateral(collateralBalance)}
+                    />
+                  )}
                 </div>
 
                 {insufficient ? (
                   <div className="panel-inset border-danger/40 p-3 text-[12px] leading-relaxed text-danger">
-                    insufficient usdc — this trade locks {fmtUsdc(collateral)} but you hold{" "}
-                    {fmtUsdc(usdcBalance!)}.
+                    insufficient {collateralToken.symbol} — this trade locks{" "}
+                    {fmtCollateral(collateral)} but you hold {fmtCollateral(collateralBalance!)}.
                     {maxSize ? ` max size at this strike ≈ ${maxSize} btc.` : ""} top up at
                     faucet.circle.com.
                   </div>
@@ -447,7 +484,7 @@ export default function TradePage() {
                     disabled={approving}
                     onClick={onApprove}
                   >
-                    {approving ? "approving…" : "approve usdc"}
+                    {approving ? "approving…" : `approve ${collateralToken.symbol}`}
                   </button>
                 ) : !confirming ? (
                   <button

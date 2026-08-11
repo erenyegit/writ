@@ -46,4 +46,33 @@ library OptionMath {
         }
         return uint128(intrinsic * qty / PRODUCT_TO_USDC);
     }
+
+    // ------------------------------------------------- covered calls (cirBTC)
+    //
+    // A covered call posts the underlying itself as collateral instead of USDC.
+    // That removes the reason capped calls exist: a USDC-collateralized call
+    // must be capped because unbounded upside cannot be pre-funded in cash,
+    // whereas `qty` of the underlying always covers its own upside.
+
+    /// @notice Collateral for a covered call: the underlying, one for one.
+    /// @dev Both `qty` and cirBTC use 1e8, so the amounts are identical.
+    function collateralUnderlying(uint64 qty) internal pure returns (uint128) {
+        return uint128(qty);
+    }
+
+    /// @notice Intrinsic payout of an uncapped covered call, paid in the
+    /// underlying and rounded down.
+    /// @dev The option owes `(S - K) * qty` USD at settlement; divided by the
+    /// settlement price S that is `(S - K) / S * qty` of the underlying. For any
+    /// strike above zero `(S - K) / S < 1`, so the payout is strictly below
+    /// `qty` — the collateral covers every settlement price with no cap.
+    function payoutUnderlying(uint64 strike, uint64 qty, uint64 settlementPrice)
+        internal
+        pure
+        returns (uint128)
+    {
+        if (settlementPrice <= strike) return 0;
+        uint256 intrinsic = uint256(settlementPrice - strike);
+        return uint128(intrinsic * qty / settlementPrice);
+    }
 }

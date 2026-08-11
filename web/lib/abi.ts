@@ -12,6 +12,7 @@ export const coreAbi = [
         components: [
           { name: "writer", type: "address" },
           { name: "isPut", type: "bool" },
+          { name: "covered", type: "bool" },
           { name: "strike", type: "uint64" },
           { name: "cap", type: "uint64" },
           { name: "qty", type: "uint64" },
@@ -47,6 +48,7 @@ export const coreAbi = [
         components: [
           { name: "writer", type: "address" },
           { name: "isPut", type: "bool" },
+          { name: "covered", type: "bool" },
           { name: "strike", type: "uint64" },
           { name: "cap", type: "uint64" },
           { name: "qty", type: "uint64" },
@@ -81,6 +83,27 @@ export const coreAbi = [
     inputs: [],
     outputs: [{ name: "", type: "uint256" }],
   },
+  {
+    type: "function",
+    name: "deskCirBtcBalance",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ name: "", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "totalOpenCollateralCirBtc",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ name: "", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "cirbtc",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ name: "", type: "address" }],
+  },
 ] as const;
 
 export const pythAbi = [
@@ -96,6 +119,8 @@ export const pythAbi = [
 export interface OnchainPosition {
   writer: `0x${string}`;
   isPut: boolean;
+  /** Covered call: `collateral` and `payout` are cirBTC (1e8), not USDC (1e6). */
+  covered: boolean;
   strike: bigint;
   cap: bigint;
   qty: bigint;

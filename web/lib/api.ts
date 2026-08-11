@@ -11,6 +11,7 @@ export interface SignedQuote {
   quote: {
     writer: `0x${string}`;
     isPut: boolean;
+    covered: boolean;
     strike: string;
     cap: string;
     qty: string;
@@ -27,7 +28,9 @@ export interface SignedQuote {
     fairValueUsd: number;
     deskBidUsd: number;
     premiumUsdc: string;
-    collateralUsdc: string;
+    /** cirBTC (1e8) when `collateralAsset` is "cirbtc", USDC (1e6) otherwise. */
+    collateral: string;
+    collateralAsset: "usdc" | "cirbtc";
     quoter: `0x${string}`;
   };
 }
@@ -41,6 +44,7 @@ export async function getMarket(): Promise<Market> {
 export async function getQuote(params: {
   writer: `0x${string}`;
   isPut: boolean;
+  covered?: boolean;
   strike: number;
   cap?: number;
   qty: number;
@@ -54,6 +58,7 @@ export async function getQuote(params: {
     expiry: String(params.expiry),
   });
   if (params.cap !== undefined) q.set("cap", String(params.cap));
+  if (params.covered) q.set("covered", "true");
   const res = await fetch(`/api/quote?${q.toString()}`);
   const body = await res.json();
   if (!res.ok) throw new Error(body.error ?? `quote: ${res.status}`);
