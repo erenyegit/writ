@@ -1,6 +1,6 @@
 # Writ
 
-**Cash-settled BTC options with instant USDC premiums, built for [Arc](https://docs.arc.io).**
+**Fully collateralized BTC options with instant USDC premiums, built for [Arc](https://docs.arc.io).**
 
 Writers sell European options to the protocol desk and receive the premium the moment the
 trade executes. Every position is collateralized at its maximum possible payout, so there
@@ -15,6 +15,13 @@ price published at or after expiry — *when* you settle can never change *what*
 | --- | --- | --- | --- |
 | Cash-secured put | `strike × qty` USDC | `strike × qty` | `max(strike − S, 0) × qty` |
 | Capped call (call spread) | `(cap − strike) × qty` USDC | `(cap − strike) × qty` | `min(max(S − strike, 0), cap − strike) × qty` |
+| Covered call | `qty` cirBTC | `qty` cirBTC | `max(S − strike, 0) / S × qty` |
+
+A USDC-collateralized call has to be capped, because unbounded upside cannot be pre-funded
+in cash. A covered call posts the underlying instead, and `(S − strike) / S < 1` for every
+strike above zero — so `qty` covers its own upside at any settlement price and no cap is
+needed. The two collateral assets are accounted for separately and each satisfies its own
+solvency invariant.
 
 Premiums are quoted off-chain by a Black-Scholes desk engine, signed as EIP-712 typed data,
 and verified on-chain — the desk can only set premiums, never touch collateral beyond the
@@ -26,15 +33,18 @@ signed trade.
 - **Sub-second deterministic finality** — trades and settlements are final on inclusion.
 - **Pyth on Arc testnet** — `parsePriceFeedUpdatesUnique` gives manipulation-resistant
   "first tick after expiry" settlement, with archived payloads (settle any time).
+- **Circle's own rails** — CCTP and Gateway bring USDC to Arc from another chain, and
+  cirBTC backs covered calls; all three are live on Arc testnet.
 - **Privacy roadmap** — the oracle and privacy backends are behind adapters, so encrypted
   position sizes can ship as Arc's confidential compute stack (APS) goes live.
 
 ## Repository layout
 
 ```
-contracts/   Foundry — WritOptions core, PythAdapter, tests (36 passing incl. fuzz)
-web/         Next.js app: trade + positions UI, plus the desk itself served as
-             /api routes (Black-Scholes quoting + EIP-712 signing) — one deploy
+contracts/   Foundry — WritOptions core, PythAdapter, tests (51 passing incl. two fuzz
+             invariants, one per collateral asset)
+web/         Next.js app: trade, positions and fund (CCTP + Gateway) UI, plus the desk
+             itself served as /api routes (Black-Scholes quoting + EIP-712 signing)
 pricing/     settlement keeper script + optional standalone desk service
 ```
 
@@ -109,13 +119,19 @@ environment variables `NEXT_PUBLIC_CORE_ADDRESS`, `CORE_ADDRESS` and
 | USDC (ERC-20 view of native) | `0x3600000000000000000000000000000000000000` |
 | Pyth | `0x2880aB155794e7179c9eE2e38200202908C17B43` |
 | BTC/USD feed id | `0xe62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43` |
+| cirBTC (covered-call collateral) | `0xf0C4a4CE82A5746AbAAd9425360Ab04fbBA432BF` |
+| CCTP TokenMessengerV2 · domain 26 | `0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA` |
+| CCTP MessageTransmitterV2 | `0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275` |
+| Gateway Wallet / Minter | `0x0077777d7EBA4688BDeF3E311b846F25870A19B9` / `0x0022222ABE238Cc2C7Bb1f21003F0a260052475B` |
 
 ### Current deployment (Arc testnet)
 
 | Contract | Address |
 | --- | --- |
-| WritOptions | `0x24f93599051a71475f2b3cb2ac4e800c933b7024` |
-| PythAdapter | `0xaF9358670a3FC47d092F01C1d2bcf68a638989b5` |
+| WritOptions | `0x4fc13bD500eD9447aa1c806f34B4926a12666E6D` |
+| PythAdapter | `0xb19856c8201e76b1a716871d160fae34e53d3003` |
+
+Both are verified with source on `testnet.arcscan.app`.
 
 ## Design notes
 

@@ -10,6 +10,7 @@ import { shortAddr } from "@/lib/format";
 const nav = [
   { href: "/", label: "earn" },
   { href: "/trade", label: "trade" },
+  { href: "/fund", label: "fund" },
   { href: "/positions", label: "positions" },
 ];
 

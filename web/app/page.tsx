@@ -144,6 +144,13 @@ export default function EarnPage() {
             coll: "(cap − strike) × size",
             side: "call",
           },
+          {
+            name: "covered call",
+            desc: "keep the full premium if btc expires at or below your strike.",
+            sub: "post cirbtc instead of usdc and the cap disappears — the underlying covers its own upside.",
+            coll: "size, in cirbtc",
+            side: "covered",
+          },
         ].map((p) => (
           <div key={p.side} className="trow grid-cols-1 sm:grid-cols-[1.2fr_2.2fr_1.2fr_1fr_auto]">
             <span className="font-semibold text-char">{p.name}</span>
@@ -158,7 +165,7 @@ export default function EarnPage() {
             </span>
             <span className="num tick">paid upfront in usdc</span>
             <Link href={`/trade?side=${p.side}`} className="btn-ghost">
-              sell {p.side}s
+              {p.side === "covered" ? "sell covered calls" : `sell ${p.side}s`}
             </Link>
           </div>
         ))}
