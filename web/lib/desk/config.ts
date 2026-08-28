@@ -13,7 +13,13 @@ export const deskConfig = {
   btcFeedId:
     process.env.BTC_USD_FEED_ID ??
     "0xe62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43",
-  hermesUrl: process.env.HERMES_URL ?? "https://hermes.pyth.network",
+  /**
+   * Pyth moved Hermes behind an API key on 26 August 2026 and the old public
+   * host now answers 401. Routes and response shapes are unchanged, so this is
+   * a base-url swap plus a bearer token.
+   */
+  hermesUrl: process.env.HERMES_URL ?? "https://pyth.dourolabs.app/hermes",
+  pythApiKey: process.env.PYTH_API_KEY ?? "",
   /** Annualized implied volatility used for quoting (MVP: static, env-tunable). */
   iv: Number(process.env.IV_DEFAULT ?? 0.55),
   /** Desk buys below fair value by this fraction (desk edge). */
@@ -22,3 +28,9 @@ export const deskConfig = {
   /** Quotes are valid for this many seconds after issuance. */
   quoteTtlSec: Number(process.env.QUOTE_TTL_SEC ?? 60),
 };
+
+/** Auth for Hermes. Server-side only: a key the browser can read is public. */
+export function hermesHeaders(): Record<string, string> {
+  const key = deskConfig.pythApiKey;
+  return key ? { Authorization: `Bearer ${key}` } : {};
+}
