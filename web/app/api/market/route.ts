@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 
 import { deskConfig } from "@/lib/desk/config";
-import { fetchSpot } from "@/lib/desk/hermes";
+import { getSpot } from "@/lib/desk/price";
 
 export const dynamic = "force-dynamic";
 
 /** Market snapshot: spot, IV, a strike ladder, and the next daily expiries. */
 export async function GET() {
   try {
-    const spot = await fetchSpot();
+    const { usd: spot, source: spotSource } = await getSpot();
 
     const strikes: number[] = [];
     for (let i = -4; i <= 4; i++) {
@@ -26,7 +26,7 @@ export async function GET() {
       if (t >= now + 3600) expiries.push(t); // respect min tenor with margin
     }
 
-    return NextResponse.json({ spotUsd: spot, ivAnnualized: deskConfig.iv, strikes, expiries });
+    return NextResponse.json({ spotUsd: spot, spotSource, ivAnnualized: deskConfig.iv, strikes, expiries });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "market failed" },
