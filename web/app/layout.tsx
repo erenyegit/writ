@@ -24,7 +24,7 @@ const sans = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Writ — Earn upfront premium, in USDC, on Arc",
+  title: "Writ Fi — Earn upfront premium, in USDC, on Arc",
   description:
     "Sell cash-settled BTC options and receive the premium instantly in USDC. Fully collateralized, loss capped at posted collateral, oracle-settled, built on Arc.",
 };
